@@ -19,7 +19,7 @@ import {
 } from "@/db/schema";
 import { addDays, isDay, mondayOf, today } from "@/lib/day";
 import { dayBit, EVERY_DAY, isOnDay, onDays, validDays } from "@/lib/days";
-import { PALETTE } from "@/lib/palette";
+import { colorIndex, PALETTE } from "@/lib/palette";
 import { requireUser } from "@/lib/session";
 import { replay } from "@/lib/streak";
 import { blocker } from "@/lib/today";
@@ -145,6 +145,36 @@ export async function addHabit(name: string, days: number = EVERY_DAY, colorInde
     .values({ userId: user.id, name: clean, position: (top ?? -1) + 1, startDay: day, color: picked })
     .returning({ id: habits.id });
   if (days !== EVERY_DAY) await db.insert(habitDays).values({ habitId: habit.id, userId: user.id, fromDay: day, days });
+  refresh();
+}
+
+// The Habits page's order after a drag: every one of the owner's habits, top to bottom.
+// A habit whose color was never picked takes it from its place in the list (lib/palette.ts):
+// its color is written down as it is now, so moving a habit never repaints it.
+export async function reorderHabits(ids: string[]) {
+  const user = await requireUser();
+  if (!Array.isArray(ids) || ids.length > 500) throw new Error("Not found");
+  const order = ids.map(id);
+  const mine = await db
+    .select({ id: habits.id, color: habits.color, position: habits.position })
+    .from(habits)
+    .where(eq(habits.userId, user.id));
+  const was = new Map(mine.map((h) => [h.id, h]));
+  if (order.length !== mine.length || new Set(order).size !== order.length || !order.every((h) => was.has(h))) {
+    throw new Error("The list changed"); // the page shows "Didn't save" and reloads the list
+  }
+  if (order.length === 0) return;
+  const rows = sql.join(
+    order.map((h, i) => {
+      const { color, position } = was.get(h)!;
+      return sql`(${h}::uuid, ${i}::int, ${colorIndex(color, position)}::int)`;
+    }),
+    sql`, `,
+  );
+  await db.execute(sql`
+    update ${habits} set position = v.pos, color = v.color
+    from (values ${rows}) as v(id, pos, color)
+    where ${habits.id} = v.id and ${habits.userId} = ${user.id}`);
   refresh();
 }
 

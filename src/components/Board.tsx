@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { addItem, checkItem, checkStep, markToday, removeItem, skipRest, skipToday } from "@/app/actions";
+import { addItem, checkItem, checkStep, markToday, removeItem, reorderHabits, skipRest, skipToday } from "@/app/actions";
 import { saving } from "@/lib/saving";
 import { describe } from "@/lib/cells";
 import { dayIn } from "@/lib/day";
@@ -26,6 +26,7 @@ type State = {
   items: Record<string, boolean>; // task-for-today id -> done
   gone: Record<string, boolean>; // items taken off the list
   added: BoardItem[]; // items on their way to the server
+  order: string[] | null; // the Habits page's order after a drag, until the server has it
 };
 type Change = Partial<State>;
 type Reason = "sick" | "travel" | "mistake";
@@ -38,6 +39,13 @@ type Panel =
 
 const SKIP_CODE = { sick: "s", travel: "t" } as const;
 const FAILED = "Didn't save. Tap again.";
+
+// The rows in the order a drag left them. A row the order doesn't know (added elsewhere) goes last.
+function inOrder<T extends { id: string }>(rows: T[], order: string[] | null): T[] {
+  if (!order) return rows;
+  const at = new Map(order.map((id, i) => [id, i]));
+  return [...rows].sort((a, b) => (at.get(a.id) ?? order.length) - (at.get(b.id) ?? order.length));
+}
 
 // The Today page ("today": priorities to do first, musts, don'ts) and the Habits page
 // ("habits": the grid) share this, so a tick, a lock or a skip works the same on both.
@@ -70,6 +78,7 @@ export function Board({
       items: Object.fromEntries(items.map((i) => [i.id, i.done])),
       gone: {},
       added: [],
+      order: null,
     },
     (s, c) => ({
       codes: { ...s.codes, ...c.codes },
@@ -77,6 +86,7 @@ export function Board({
       items: { ...s.items, ...c.items },
       gone: { ...s.gone, ...c.gone },
       added: [...s.added, ...(c.added ?? [])],
+      order: c.order ?? s.order,
     }),
   );
 
@@ -100,19 +110,20 @@ export function Board({
   }, [toast]);
 
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const priorityRows = rows.filter((r) => r.priority !== null);
+  // Do first lists them 1, 2, 3, wherever they sit on the Habits page.
+  const priorityRows = rows.filter((r) => r.priority !== null).sort((a, b) => a.priority! - b.priority!);
   const priorities = priorityRows.map((r) => ({ id: r.id, name: r.name, priority: r.priority!, open: state.codes[r.id] === "o" }));
   const blockedBy = (priority: number | null) => blocker(priorities, priority);
   const isChecked = (stepId: string) => state.checks[stepId] === true;
   const done = (r: BoardRow) => r.steps.filter((s) => isChecked(s.id)).length;
 
-  function run(update: Change, action: () => Promise<unknown>) {
+  function run(update: Change, action: () => Promise<unknown>, failed = FAILED) {
     start(async () => {
       change(update);
       try {
         await saving(action());
       } catch {
-        setToast(FAILED);
+        setToast(failed);
         router.refresh();
       }
     });
@@ -307,7 +318,17 @@ export function Board({
         </>
       )}
 
-      {view === "habits" && rows.length > 0 && <Grid days={days} rows={rows} face={rowFace} label={rowLabel} strength={strength} onTap={tapRow} />}
+      {view === "habits" && rows.length > 0 && (
+        <Grid
+          days={days}
+          rows={inOrder(rows, state.order)}
+          face={rowFace}
+          label={rowLabel}
+          strength={strength}
+          onTap={tapRow}
+          onMove={(ids) => run({ order: ids }, () => reorderHabits(ids), "Didn't save. Drag it again.")}
+        />
+      )}
 
       {removing && (
         <RemoveSheet

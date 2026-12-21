@@ -55,8 +55,8 @@ export async function loadBoard(userId: string) {
     stepsBy.get(s.habitId)!.push({ id: s.id, name: s.name });
   }
 
-  // Priorities 1, 2, 3 at the top, then the rest in the order they were added.
-  const ordered = [...list].sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9));
+  // The owner's order, like Loop: a drag on the Habits page sets it, and a new habit goes last.
+  const ordered = list;
 
   // Columns: today first, then every older day back to the oldest habit's first day.
   const first = list.reduce((min, h) => (h.startDay < min ? h.startDay : min), addDays(day, 1 - MIN_DAYS));

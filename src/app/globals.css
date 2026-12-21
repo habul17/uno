@@ -39,7 +39,7 @@ button{cursor:pointer}
 .bar.nav h1{margin-left:16px}
 .bar .lnk{padding:0 12px;color:var(--tx);font-size:var(--t16);font-weight:500}
 .ic{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tx)}
-.ic:hover{background:var(--hov)}
+@media (hover:hover){.ic:hover{background:var(--hov)}}
 
 /* Two pages, one tap apart. Panels and the scrim sit above this bar. */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}
@@ -47,11 +47,11 @@ button{cursor:pointer}
 .tabs a[aria-current=page]{color:var(--tx);font-weight:700}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:4px;border:0;background:var(--ln);color:var(--tx);font-size:var(--t16);font-weight:500}
-.btn:hover{background:#4C4C4C}
-.btn.pri{background:var(--tx);color:var(--bg)}.btn.pri:hover{background:#fff}
+@media (hover:hover){.btn:hover{background:#4C4C4C}}
+.btn.pri{background:var(--tx);color:var(--bg)}@media (hover:hover){.btn.pri:hover{background:#fff}}
 .btn:disabled{opacity:.4;cursor:default}
 .lnk{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent;color:var(--mu);font-size:var(--t14)}
-.lnk:hover{color:var(--tx)}
+@media (hover:hover){.lnk:hover{color:var(--tx)}}
 .lnk:disabled{opacity:.4;cursor:default}
 .inline{display:flex;gap:10px}
 .inline input{flex:1}
@@ -79,7 +79,7 @@ input::placeholder,textarea::placeholder{color:#757575}
 .grid table{border-collapse:separate;border-spacing:0 var(--gap);margin-top:calc(0px - var(--gap))}
 .gname{position:sticky;left:0;z-index:1;padding:0;background:var(--bg);text-align:left;font-weight:400}
 .gname a{display:flex;align-items:center;width:160px;width:calc(100cqw - round(down, 100cqw - 160px, 48px));height:48px;padding-right:8px;color:var(--hc)}
-.gname a:hover{background:var(--hov)}
+@media (hover:hover){.gname a:hover{background:var(--hov)}}
 .sring{flex:none;margin:0 8px}
 .pn{flex:none;margin-right:6px;color:var(--mu);font-size:var(--t12);font-weight:700}
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:var(--t14);line-height:1.25}
@@ -87,11 +87,19 @@ input::placeholder,textarea::placeholder{color:#757575}
 .gday span{display:block}
 .gcell{min-width:48px;width:48px;height:48px;padding:0;text-align:center}
 .tick{display:flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:0;background:transparent;color:inherit}
-.tick:hover{background:var(--hov)}
+@media (hover:hover){.tick:hover{background:var(--hov)}}
 /* A tap shows at once: on a phone, :hover doesn't. */
 .ic:active,.lr:active,.tick:active,.gname a:active,.mi:active{background:var(--hov)}
 .going{opacity:.5}
 .tick,.lr{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+/* A habit's name: holding it lifts the habit to drag, so no link menu, no text selection, no link drag. */
+.gname a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
+/* A priority's number, after the name, in a small circle. */
+.pb{flex:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:18px;height:18px;margin-left:8px;border:1.5px solid;border-radius:50%;color:var(--mu);font-size:var(--t12);font-weight:700;line-height:1}
+/* Dragging: the lifted habit follows the finger, the others slide out of its way. */
+.dragging tr{transition:transform .15s ease}
+.dragging tr.lift{position:relative;z-index:3;transition:none}
+tr.lift>th,tr.lift>td{background:var(--raised)}
 
 /* Marks, drawn like Loop's: ✓ and a skip's − in the habit's color, ✕ (not done) in dark grey.
    Each is a shape cut out of a block of color, sized like Loop's 14sp marks. */
@@ -110,7 +118,7 @@ input::placeholder,textarea::placeholder{color:#757575}
 .ph .lnk{padding:0 15px;color:var(--tx);font-size:var(--t16)}
 .rows{list-style:none;margin:0;padding:0 3px;display:flex;flex-direction:column;gap:var(--gap)}
 .lr{display:flex;align-items:center;width:100%;min-height:48px;padding:0;border:0;background:transparent;color:var(--tx);text-align:left}
-.lr:hover{background:var(--hov)}
+@media (hover:hover){.lr:hover{background:var(--hov)}}
 .lr:disabled{opacity:.5;cursor:default}
 .lr .clamp{flex:1;min-width:0;padding:4px 0}
 .hab .clamp{color:var(--hc)}
@@ -134,7 +142,7 @@ input::placeholder,textarea::placeholder{color:#757575}
 .menu{inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--tx)}
 .menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--raised);box-shadow:0 4px 16px rgba(0,0,0,.6)}
 .mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:var(--t16);text-align:left}
-.mi:hover{background:var(--hov)}
+@media (hover:hover){.mi:hover{background:var(--hov)}}
 
 /* A popup: a little lighter than the page, which is dimmed and blurred behind it. */
 .scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .12s ease-out}

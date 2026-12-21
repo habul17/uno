@@ -78,6 +78,8 @@ function dropTheLiftTap() {
   window.addEventListener("pointercancel", lifted, true);
 }
 
+export const HOLD_MS = 450; // how long a press is before it counts as a hold
+
 export function useHold() {
   const timer = useRef<number | undefined>(undefined);
   const held = useRef(false);
@@ -102,7 +104,7 @@ export function useHold() {
         navigator.vibrate?.(15);
         dropTheLiftTap();
         onHold();
-      }, 450);
+      }, HOLD_MS);
     },
     onPointerMove(e: React.PointerEvent) {
       if (timer.current !== undefined && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > 10) cancel();
