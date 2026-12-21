@@ -10,7 +10,7 @@ export default async function HabitsPage() {
   const b = await loadBoard(user.id);
   return (
     <>
-      <HabitsTop empty={b.rows.length === 0} />
+      <HabitsTop />
       <Board view="habits" today={b.day} tz={TZ} days={b.days} rows={b.rows} checked={b.checked} items={b.items} />
     </>
   );

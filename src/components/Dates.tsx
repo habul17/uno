@@ -68,7 +68,7 @@ export function Dates({ today, dates }: { today: string; dates: ImportantDate[] 
         </button>
       </TopBar>
 
-      {list.length > 0 ? (
+      {list.length > 0 && (
         <ul className="rows plain" aria-label="Your dates">
           {list.map((d) => {
             const pending = d.id.startsWith("new-");
@@ -85,14 +85,6 @@ export function Dates({ today, dates }: { today: string; dates: ImportantDate[] 
             );
           })}
         </ul>
-      ) : (
-        <div className="body">
-          <div>
-            <button type="button" className="btn pri" onClick={open}>
-              Add a date
-            </button>
-          </div>
-        </div>
       )}
 
       {draft && (
