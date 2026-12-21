@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { addGoal, checkGoal, removeGoal } from "@/app/actions";
+import { saving } from "@/lib/saving";
 import { Block, Face, ItemRow } from "./ui";
 
 export type Goal = { id: string; name: string; done: boolean };
@@ -22,7 +23,7 @@ export function Week({ label, goals }: { label: string; goals: Goal[] }) {
     start(async () => {
       change(update);
       try {
-        await action();
+        await saving(action());
       } catch {
         setFailed(true);
       }

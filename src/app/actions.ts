@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import {
   dayItems,
+  habitDays,
   habits,
   importantDates,
   ITEM_KINDS,
@@ -16,7 +17,9 @@ import {
   type ItemKind,
   type Mark,
 } from "@/db/schema";
-import { isDay, mondayOf, today } from "@/lib/day";
+import { addDays, isDay, mondayOf, today } from "@/lib/day";
+import { dayBit, EVERY_DAY, isOnDay, onDays, validDays } from "@/lib/days";
+import { PALETTE } from "@/lib/palette";
 import { requireUser } from "@/lib/session";
 import { replay } from "@/lib/streak";
 import { blocker } from "@/lib/today";
@@ -46,9 +49,26 @@ async function ownHabit(userId: string, habitId: unknown) {
   return habit;
 }
 
+// A habit's days in force on a day (lib/days.ts), read in the same query: null means every day.
+function daysIn(day: string) {
+  return sql<number | null>`(select d.days from habit_days d where d.habit_id = ${habits.id} and d.from_day <= ${day}::date order by d.from_day desc limit 1)`;
+}
+
+function onToday(days: number | null, day: string) {
+  return days === null || isOnDay(days, day);
+}
+
 // The owner's priorities with today's marks, as blocker() wants them.
-function prioritiesOf(rows: { id: string; name: string; priority: number | null; status: Mark | null }[]) {
-  return rows.filter((r) => r.priority !== null).map((r) => ({ id: r.id, name: r.name, priority: r.priority!, open: r.status === null }));
+// A priority that's off today isn't open, so it locks nothing.
+function prioritiesOf(rows: { id: string; name: string; priority: number | null; status: Mark | null; days: number | null }[], day: string) {
+  return rows
+    .filter((r) => r.priority !== null)
+    .map((r) => ({ id: r.id, name: r.name, priority: r.priority!, open: r.status === null && onToday(r.days, day) }));
+}
+
+function color(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value >= PALETTE.length) throw new Error("Unknown color");
+  return value;
 }
 
 // Everything a tap on a row needs, in one trip to the database, while the session is checked
@@ -66,6 +86,7 @@ async function rowFor(target: SQL) {
         priority: habits.priority,
         startDay: habits.startDay,
         status: marks.status,
+        days: daysIn(day),
         routine: sql<boolean>`exists (select 1 from routine_steps s where s.habit_id = ${habits.id})`,
         target: sql<boolean>`${habits.id} = ${target}`,
       })
@@ -82,12 +103,16 @@ async function rowFor(target: SQL) {
   if (!habit || habit.userId !== user.id) throw new Error("Row not found");
   // Setting a mark waits for the priorities in front of it. Clearing one never does,
   // so nothing can get stuck.
-  const waitsFor = blocker(prioritiesOf(rows), habit.priority);
-  return { user, day, habit, waitsFor };
+  const waitsFor = blocker(prioritiesOf(rows, day), habit.priority);
+  return { user, day, habit, waitsFor, on: onToday(habit.days, day) };
 }
 
 function mustBeFree(waitsFor: { name: string } | null) {
   if (waitsFor) throw new Error(`Do ${waitsFor.name} first`);
+}
+
+function mustBeOn(on: boolean, name: string) {
+  if (!on) throw new Error(`${name} is off today`);
 }
 
 // Gives a routine its done mark once every step is ticked today. It never takes a mark away.
@@ -106,12 +131,43 @@ function completeRoutine(habitId: string, userId: string, day: string) {
 
 // ---- Rows ----
 
-export async function addHabit(name: string) {
+// days: the weekdays it's on (lib/days.ts). colorIndex: one of Loop's 20, the one the form showed.
+export async function addHabit(name: string, days: number = EVERY_DAY, colorIndex?: number) {
   const user = await requireUser();
   const clean = cleanName(name);
   if (!clean) return;
+  if (!validDays(days)) throw new Error("Pick at least one day");
+  const picked = colorIndex === undefined ? null : color(colorIndex);
+  const day = today();
   const [{ top }] = await db.select({ top: max(habits.position) }).from(habits).where(eq(habits.userId, user.id));
-  await db.insert(habits).values({ userId: user.id, name: clean, position: (top ?? -1) + 1, startDay: today() });
+  const [habit] = await db
+    .insert(habits)
+    .values({ userId: user.id, name: clean, position: (top ?? -1) + 1, startDay: day, color: picked })
+    .returning({ id: habits.id });
+  if (days !== EVERY_DAY) await db.insert(habitDays).values({ habitId: habit.id, userId: user.id, fromDay: day, days });
+  refresh();
+}
+
+// New days start tomorrow, so a day that's still open can't be turned into a day off to dodge its ✗.
+// On the day a habit is added there's nothing to dodge yet: the change starts today.
+export async function setHabitDays(habitId: string, days: number) {
+  const user = await requireUser();
+  if (!validDays(days)) throw new Error("Pick at least one day");
+  const habit = await ownHabit(user.id, habitId);
+  const day = today();
+  const fromDay = habit.startDay >= day ? day : addDays(day, 1);
+  await db
+    .insert(habitDays)
+    .values({ habitId: habit.id, userId: user.id, fromDay, days })
+    .onConflictDoUpdate({ target: [habitDays.habitId, habitDays.fromDay], set: { days } });
+  refresh();
+}
+
+export async function setHabitColor(habitId: string, colorIndex: number) {
+  const user = await requireUser();
+  const picked = color(colorIndex);
+  const habit = await ownHabit(user.id, habitId);
+  await db.update(habits).set({ color: picked }).where(eq(habits.id, habit.id));
   refresh();
 }
 
@@ -129,7 +185,7 @@ export async function deleteHabit(habitId: string) {
   const habit = await ownHabit(user.id, habitId);
   await db.delete(habits).where(eq(habits.id, habit.id));
   refresh();
-  redirect("/");
+  redirect("/habits");
 }
 
 // 1, 2 or 3 moves here from whichever row had it. null makes it an ordinary row again.
@@ -153,7 +209,7 @@ export async function setPriority(habitId: string, priority: number | null) {
 // "done" ticks a row. null clears today's mark, whatever it was (a token used today comes back).
 export async function markToday(habitId: string, mark: "done" | null) {
   if (mark !== "done" && mark !== null) throw new Error("Unknown mark");
-  const { user, day, habit, waitsFor } = await rowFor(sql`${id(habitId)}::uuid`);
+  const { user, day, habit, waitsFor, on } = await rowFor(sql`${id(habitId)}::uuid`);
   if (mark === null) {
     await db.batch([
       db.delete(marks).where(and(eq(marks.habitId, habit.id), eq(marks.day, day))),
@@ -162,6 +218,7 @@ export async function markToday(habitId: string, mark: "done" | null) {
     ]);
   } else {
     if (habit.routine) throw new Error("A routine is done by ticking its steps");
+    mustBeOn(on, habit.name);
     mustBeFree(waitsFor);
     await db
       .insert(marks)
@@ -175,12 +232,16 @@ export async function markToday(habitId: string, mark: "done" | null) {
 // was one too), the day is marked ✗ instead, so a stuck priority still unlocks the next one.
 export async function skipToday(habitId: string, reason: "sick" | "travel" | "mistake") {
   if (reason !== "sick" && reason !== "travel" && reason !== "mistake") throw new Error("Unknown reason");
-  const { user, day, habit, waitsFor } = await rowFor(sql`${id(habitId)}::uuid`);
+  const { user, day, habit, waitsFor, on } = await rowFor(sql`${id(habitId)}::uuid`);
+  mustBeOn(on, habit.name);
   mustBeFree(waitsFor);
   let status: Mark = reason;
   if (reason === "mistake") {
-    const rows = await db.select({ day: marks.day, status: marks.status }).from(marks).where(eq(marks.habitId, habit.id));
-    const { canMistake } = replay(habit.startDay, day, new Map(rows.map((r) => [r.day, r.status])));
+    const [rows, plan] = await Promise.all([
+      db.select({ day: marks.day, status: marks.status }).from(marks).where(eq(marks.habitId, habit.id)),
+      db.select({ fromDay: habitDays.fromDay, days: habitDays.days }).from(habitDays).where(eq(habitDays.habitId, habit.id)),
+    ]);
+    const { canMistake } = replay(habit.startDay, day, new Map(rows.map((r) => [r.day, r.status])), onDays(plan));
     if (!canMistake) status = "fail";
   }
   await db
@@ -190,13 +251,17 @@ export async function skipToday(habitId: string, reason: "sick" | "travel" | "mi
   refresh();
 }
 
-// After a Sick or Travel skip: the same skip for every row still open today. Marks already there stay.
+// After a Sick or Travel skip: the same skip for every row still open today. Marks already there
+// stay, and habits that are off today are left alone.
 export async function skipRest(reason: "sick" | "travel") {
   if (reason !== "sick" && reason !== "travel") throw new Error("Unknown reason");
   const user = await requireUser();
+  const day = today();
+  const bit = dayBit(day);
   await db.execute(sql`
     insert into ${marks} (habit_id, user_id, day, status)
-    select id, user_id, ${today()}::date, ${reason} from ${habits} where user_id = ${user.id}
+    select id, user_id, ${day}::date, ${reason} from ${habits}
+    where user_id = ${user.id} and (coalesce(${daysIn(day)}, ${EVERY_DAY}) & ${bit}) <> 0
     on conflict do nothing`);
   refresh();
 }
@@ -205,8 +270,9 @@ export async function skipRest(reason: "sick" | "travel") {
 
 export async function checkStep(stepId: string, checked: boolean) {
   const step = id(stepId);
-  const { user, day, habit, waitsFor } = await rowFor(sql`(select habit_id from routine_steps where id = ${step}::uuid)`);
+  const { user, day, habit, waitsFor, on } = await rowFor(sql`(select habit_id from routine_steps where id = ${step}::uuid)`);
   if (checked) {
+    mustBeOn(on, habit.name);
     mustBeFree(waitsFor);
     await db.batch([
       db.insert(stepChecks).values({ stepId: step, userId: user.id, day }).onConflictDoNothing(),
@@ -283,14 +349,14 @@ export async function checkItem(itemId: string, done: boolean) {
     requireUser(),
     db.select().from(dayItems).where(eq(dayItems.id, item)),
     db
-      .select({ id: habits.id, name: habits.name, priority: habits.priority, status: marks.status })
+      .select({ id: habits.id, name: habits.name, priority: habits.priority, status: marks.status, days: daysIn(day) })
       .from(habits)
       .leftJoin(marks, and(eq(marks.habitId, habits.id), eq(marks.day, day)))
       .where(and(sql`${habits.userId} = (select d.user_id from day_items d where d.id = ${item}::uuid)`, isNotNull(habits.priority))),
   ]);
   if (!row || row.userId !== user.id || row.habitId) throw new Error("Not found");
   if (row.day !== day) throw new Error("Only today can change");
-  if (done) mustBeFree(blocker(prioritiesOf(priorities), null));
+  if (done) mustBeFree(blocker(prioritiesOf(priorities, day), null));
   await db.update(dayItems).set({ done: done === true }).where(eq(dayItems.id, row.id));
   refresh();
 }

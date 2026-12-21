@@ -1,17 +1,9 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { glyph } from "@/lib/cells";
+import { hue } from "@/lib/palette";
 
-// Small pieces the home page, the row page and the dates page share.
-
-export function CheckIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12l5 5 9-10" />
-    </svg>
-  );
-}
+// Small pieces the pages share.
 
 export function LockIcon() {
   return (
@@ -22,8 +14,10 @@ export function LockIcon() {
   );
 }
 
-// What a tick shows. code: a cell letter (lib/cells.ts). A routine that's still open shows its
-// steps, like 1/3. Something locked by a priority shows a lock until it's free.
+// What a tick shows, drawn like Loop's marks (the shapes are in globals.css, .mk).
+// code: a cell letter (lib/cells.ts). ✓ and a skip's − take the habit's color (--hc, set on its
+// card or line); ✕ stays dark grey. Today, before it has a mark: a circle to tap, the steps done
+// so far (like 1/3) for a routine, or a lock while a priority comes first.
 export function Face({ code, locked = false, steps = 0, checked = 0 }: { code: string; locked?: boolean; steps?: number; checked?: number }) {
   if (code === "o" && locked) return <LockIcon />;
   if (code === "o" && steps > 0)
@@ -32,17 +26,33 @@ export function Face({ code, locked = false, steps = 0, checked = 0 }: { code: s
         {checked}/{steps}
       </span>
     );
-  if (code === "o") return <span className="ring" aria-hidden="true" />;
-  if (code === "d")
-    return (
-      <span className="dot" aria-hidden="true">
-        <CheckIcon />
-      </span>
-    );
+  if (code === " ") return null;
+  return <i className={`mk m-${code}`} aria-hidden="true" />;
+}
+
+// The strength ring by a habit's name, drawn like Loop's: the habit's color for how strong it is
+// (in steps of 1/16, as Loop draws it), dark grey for the rest. score: 0 to 1 (lib/streak.ts).
+export function Ring({ score, size = 15, width = 3 }: { score: number; size?: number; width?: number }) {
+  const r = (size - width) / 2;
+  const around = 2 * Math.PI * r;
+  const shown = Math.round(Math.min(1, Math.max(0, score)) * 16) / 16;
+  const mid = size / 2;
   return (
-    <span className="gl" aria-hidden="true">
-      {glyph(code)}
-    </span>
+    <svg className="sring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+      <circle cx={mid} cy={mid} r={r} fill="none" strokeWidth={width} style={{ stroke: "var(--lo)" }} />
+      {shown > 0 && (
+        <circle
+          cx={mid}
+          cy={mid}
+          r={r}
+          fill="none"
+          strokeWidth={width}
+          strokeDasharray={`${shown * around} ${around}`}
+          transform={`rotate(-90 ${mid} ${mid})`}
+          style={{ stroke: "var(--hc)" }}
+        />
+      )}
+    </svg>
   );
 }
 
@@ -100,7 +110,9 @@ export function useHold() {
   });
 }
 
-// A heading with "+ Add" on the same line, so an empty part takes one line.
+// A heading with "+ Add" on the same line, so an empty part takes one line. While adding,
+// "+ Add" turns into "Done". The box never closes by itself: closing it would move
+// everything below it, and a tap there would land in the wrong place.
 export function Block({
   title,
   count,
@@ -120,13 +132,14 @@ export function Block({
 }) {
   const [adding, setAdding] = useState(false);
   const room = count < max;
+  if (adding && !room) setAdding(false); // the list is full: the box goes
   return (
     <section className="blk" aria-label={title}>
       <div className="hd">
         <h2>{title}</h2>
-        {room && !adding && (
-          <button type="button" className="lnk" onClick={() => setAdding(true)}>
-            + Add
+        {room && (
+          <button type="button" className="lnk" onClick={() => setAdding(!adding)}>
+            {adding ? "Done" : "+ Add"}
           </button>
         )}
       </div>
@@ -136,7 +149,7 @@ export function Block({
   );
 }
 
-// A box that adds on Enter and stays open for the next one. Esc, or leaving it empty, closes it.
+// A box that adds on Enter and stays open for the next one. Esc closes it.
 export function AddInput({
   placeholder,
   listId,
@@ -168,10 +181,6 @@ export function AddInput({
         autoFocus={autoFocus}
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={(e) => {
-          // Moving to the Add button isn't leaving.
-          if (!value.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) onClose?.();
-        }}
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose?.();
         }}
@@ -190,6 +199,8 @@ export function AddInput({
 }
 
 // One line of a list: a big tap target (the tick and the name) and a ✕ to take it off.
+// When the line is one of the habits, it shows like it does on Habits: its color and its
+// strength ring (ring: the score, 0 to 1).
 export function ItemRow({
   face,
   name,
@@ -198,6 +209,8 @@ export function ItemRow({
   onHold,
   onRemove,
   pending = false,
+  color,
+  ring,
 }: {
   face: ReactNode;
   name: string;
@@ -206,12 +219,15 @@ export function ItemRow({
   onHold?: () => void;
   onRemove?: () => void;
   pending?: boolean;
+  color?: string;
+  ring?: number;
 }) {
   const hold = useHold();
   return (
-    <li className="it">
+    <li className={color ? "it hab" : "it"} style={hue(color)}>
       <button type="button" className="row" disabled={pending} aria-label={label} {...(onHold ? hold(onTap, onHold) : { onClick: onTap })}>
         <span className="fc">{face}</span>
+        {ring !== undefined && <Ring score={ring} />}
         <span className="nm">{name}</span>
       </button>
       {onRemove && (
@@ -224,7 +240,7 @@ export function ItemRow({
 }
 
 // A panel from the bottom of the screen. Esc or a tap outside closes it.
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, onClose, color, children }: { label: string; onClose: () => void; color?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const openedAt = useRef(0);
   const close = useEffectEvent(() => onClose());
@@ -254,7 +270,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
           if (performance.now() - openedAt.current > 500) onClose();
         }}
       />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1} style={hue(color)}>
         {children}
       </div>
     </>

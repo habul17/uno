@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
-import Link from "next/link";
 import { db } from "@/db";
 import { importantDates } from "@/db/schema";
 import { DateForm } from "@/components/DateForm";
 import { DateList } from "@/components/DateList";
+import { TopBar } from "@/components/TopBar";
 import { daysFrom, inDays, nextOccurrence, shortDate, today } from "@/lib/day";
 import { requireUser } from "@/lib/session";
 
+// Important dates: one card to add a date, one with the list.
 export default async function DatesPage() {
   const user = await requireUser();
   const day = today();
@@ -24,14 +25,24 @@ export default async function DatesPage() {
 
   return (
     <>
-      <div>
-        <Link href="/" className="lnk">
-          ← Back
-        </Link>
+      <TopBar title="Dates" back={{ href: "/", label: "Back to Today" }} />
+      <div className="cards">
+        <section className="blk" aria-label="Add a date">
+          <div className="hd">
+            <h2>Add a date</h2>
+          </div>
+          <DateForm today={day} />
+          <p className="mu small">It shows on Today for the 7 days before it.</p>
+        </section>
+        {list.length > 0 && (
+          <section className="blk" aria-label="Your dates">
+            <div className="hd">
+              <h2>Your dates</h2>
+            </div>
+            <DateList dates={list} />
+          </section>
+        )}
       </div>
-      <h1>Dates</h1>
-      <DateForm today={day} />
-      {list.length > 0 && <DateList dates={list} />}
     </>
   );
 }

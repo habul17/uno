@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { renameHabit } from "@/app/actions";
+import { saving } from "@/lib/saving";
 
 // Saves when you leave the box or press Enter. There is no Save button to forget.
 export function RowName({ id, name }: { id: string; name: string }) {
@@ -11,7 +12,7 @@ export function RowName({ id, name }: { id: string; name: string }) {
   function save() {
     const v = value.trim();
     if (!v) return setValue(name);
-    if (v !== name) start(() => renameHabit(id, v));
+    if (v !== name) start(() => saving(renameHabit(id, v)));
   }
 
   return (
@@ -21,7 +22,7 @@ export function RowName({ id, name }: { id: string; name: string }) {
         save();
       }}
     >
-      <input value={value} onChange={(e) => setValue(e.target.value)} onBlur={save} aria-label="Row name" maxLength={80} enterKeyHint="done" />
+      <input value={value} onChange={(e) => setValue(e.target.value)} onBlur={save} aria-label="Habit name" maxLength={80} enterKeyHint="done" />
     </form>
   );
 }

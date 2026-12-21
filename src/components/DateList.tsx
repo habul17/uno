@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { removeDate } from "@/app/actions";
+import { saving } from "@/lib/saving";
 
 // Deleting takes two taps: a date like a birthday shouldn't go on a slip of the finger.
 export function DateList({ dates }: { dates: { id: string; name: string; note: string }[] }) {
@@ -28,7 +29,7 @@ export function DateList({ dates }: { dates: { id: string; name: string; note: s
                 onClick={() =>
                   start(async () => {
                     hide(d.id);
-                    await removeDate(d.id);
+                    await saving(removeDate(d.id));
                   })
                 }
               >

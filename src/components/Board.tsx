@@ -3,27 +3,29 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { addItem, checkItem, checkStep, markToday, removeItem, skipRest, skipToday } from "@/app/actions";
+import { saving } from "@/lib/saving";
 import { describe } from "@/lib/cells";
 import { dayIn } from "@/lib/day";
+import { nextScore } from "@/lib/streak";
 import { allChecked, blocker } from "@/lib/today";
-import { AddRow } from "./AddRow";
 import { Grid, type GridRow } from "./Grid";
 import { Block, Face, ItemRow, Sheet } from "./ui";
 
-export type TodayRow = GridRow & {
-  steps: { id: string; name: string }[]; // none: an ordinary row. Some: a routine.
+export type BoardRow = GridRow & {
+  score: number; // the strength ring when today started (lib/streak.ts)
+  steps: { id: string; name: string }[]; // none: an ordinary habit. Some: a routine.
   canMistake: boolean;
   tokens: number; // held when today started
 };
-export type TodayItem = { id: string; kind: "must" | "dont"; habitId: string | null; name: string; done: boolean };
+export type BoardItem = { id: string; kind: "must" | "dont"; habitId: string | null; name: string; done: boolean };
 
-// Today's part of the page, kept here so a tap shows at once and the server's answer replaces it.
+// Today's state, kept here so a tap shows at once; the server's answer replaces it.
 type State = {
-  codes: Record<string, string>; // row id -> today's letter
+  codes: Record<string, string>; // habit id -> today's letter
   checks: Record<string, boolean>; // step id -> ticked today
   items: Record<string, boolean>; // task-for-today id -> done
   gone: Record<string, boolean>; // items taken off the list
-  added: TodayItem[]; // items on their way to the server
+  added: BoardItem[]; // items on their way to the server
 };
 type Change = Partial<State>;
 type Reason = "sick" | "travel" | "mistake";
@@ -32,7 +34,10 @@ type Panel = { kind: "skip"; id: string } | { kind: "rest"; id: string; reason: 
 const SKIP_CODE = { sick: "s", travel: "t" } as const;
 const FAILED = "Didn't save. Tap again.";
 
-export function Today({
+// The Today page ("today": priorities to do first, musts, don'ts) and the Habits page
+// ("habits": the grid) share this, so a tick, a lock or a skip works the same on both.
+export function Board({
+  view,
   today,
   tz,
   days,
@@ -41,12 +46,13 @@ export function Today({
   items,
   hint,
 }: {
+  view: "today" | "habits";
   today: string;
   tz: string;
   days: string[];
-  rows: TodayRow[];
+  rows: BoardRow[];
   checked: string[];
-  items: TodayItem[];
+  items: BoardItem[];
   hint: boolean;
 }) {
   const router = useRouter();
@@ -91,18 +97,17 @@ export function Today({
   }, [toast]);
 
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const priorities = rows
-    .filter((r) => r.priority !== null)
-    .map((r) => ({ id: r.id, name: r.name, priority: r.priority!, open: state.codes[r.id] === "o" }));
+  const priorityRows = rows.filter((r) => r.priority !== null);
+  const priorities = priorityRows.map((r) => ({ id: r.id, name: r.name, priority: r.priority!, open: state.codes[r.id] === "o" }));
   const blockedBy = (priority: number | null) => blocker(priorities, priority);
   const isChecked = (stepId: string) => state.checks[stepId] === true;
-  const done = (r: TodayRow) => r.steps.filter((s) => isChecked(s.id)).length;
+  const done = (r: BoardRow) => r.steps.filter((s) => isChecked(s.id)).length;
 
   function run(update: Change, action: () => Promise<unknown>) {
     start(async () => {
       change(update);
       try {
-        await action();
+        await saving(action());
       } catch {
         setToast(FAILED);
         router.refresh();
@@ -117,7 +122,15 @@ export function Today({
     return !!b;
   }
 
-  function tapRow(r: TodayRow) {
+  // A day off can't be ticked or skipped. It's the habit's own plan, so there's nothing to do.
+  function offToday(r: BoardRow) {
+    if (state.codes[r.id] !== "r") return false;
+    setToast(`${r.name} is off today.`);
+    return true;
+  }
+
+  function tapRow(r: BoardRow) {
+    if (offToday(r)) return;
     const code = state.codes[r.id];
     const routine = r.steps.length > 0;
     if (code === "o") {
@@ -132,12 +145,14 @@ export function Today({
     run({ codes: { [r.id]: back } }, () => markToday(r.id, null));
   }
 
-  function holdRow(r: TodayRow) {
+  function holdRow(r: BoardRow) {
+    if (offToday(r)) return;
     if (waits(r.priority)) return;
+    setToast("");
     setPanel({ kind: "skip", id: r.id });
   }
 
-  function skip(r: TodayRow, reason: Reason) {
+  function skip(r: BoardRow, reason: Reason) {
     const code = reason === "mistake" ? (r.canMistake ? "m" : "f") : SKIP_CODE[reason];
     run({ codes: { [r.id]: code } }, () => skipToday(r.id, reason));
     const others = rows.some((x) => x.id !== r.id && state.codes[x.id] === "o");
@@ -150,7 +165,7 @@ export function Today({
     setPanel(null);
   }
 
-  function toggleStep(r: TodayRow, stepId: string) {
+  function toggleStep(r: BoardRow, stepId: string) {
     const code = state.codes[r.id];
     if (isChecked(stepId)) {
       run({ checks: { [stepId]: false }, codes: code === "d" ? { [r.id]: "o" } : {} }, () => checkStep(stepId, false));
@@ -159,10 +174,10 @@ export function Today({
     if (waits(r.priority)) return;
     const last = r.steps.every((s) => s.id === stepId || isChecked(s.id));
     run({ checks: { [stepId]: true }, codes: last && code === "o" ? { [r.id]: "d" } : {} }, () => checkStep(stepId, true));
-    if (last) setTimeout(() => setPanel(null), 400); // all done: back to the grid
+    if (last) setTimeout(() => setPanel(null), 400); // all done: back to the list
   }
 
-  function tapItem(it: TodayItem) {
+  function tapItem(it: BoardItem) {
     const row = it.habitId ? byId.get(it.habitId) : undefined;
     if (row) return tapRow(row);
     const now = state.items[it.id] === true;
@@ -170,88 +185,118 @@ export function Today({
     run({ items: { [it.id]: !now } }, () => checkItem(it.id, !now));
   }
 
-  function addTo(kind: "must" | "dont", text: string) {
-    const row = rows.find((r) => r.name.toLowerCase() === text.trim().toLowerCase());
-    if (row && list(kind).some((i) => i.habitId === row.id)) return setToast("It's on the list already.");
-    const temp: TodayItem = { id: `new-${crypto.randomUUID()}`, kind, habitId: row?.id ?? null, name: text, done: false };
-    run({ added: [temp] }, () => addItem(kind, text));
-  }
-
   function list(kind: "must" | "dont") {
     return [...items, ...state.added].filter((i) => i.kind === kind && !state.gone[i.id]);
   }
 
-  function rowLabel(r: TodayRow) {
+  function addTo(kind: "must" | "dont", text: string) {
+    const row = rows.find((r) => r.name.toLowerCase() === text.trim().toLowerCase());
+    if (row && list(kind).some((i) => i.habitId === row.id)) return setToast("It's on the list already.");
+    const temp: BoardItem = { id: `new-${crypto.randomUUID()}`, kind, habitId: row?.id ?? null, name: text, done: false };
+    run({ added: [temp] }, () => addItem(kind, text));
+  }
+
+  function rowLabel(r: BoardRow) {
     const code = state.codes[r.id];
+    if (code === "r") return `${r.name}, today: day off`;
     const b = code === "o" ? blockedBy(r.priority) : null;
     if (b) return `${r.name}, today: locked until ${b.name} is done`;
     if (code === "o" && r.steps.length) return `${r.name}, today: ${done(r)} of ${r.steps.length} steps. Tap for the steps, hold to skip.`;
     return `${r.name}, today: ${describe(code)}. ${code === "o" ? "Tap to tick, hold to skip." : "Tap to clear."}`;
   }
 
-  function rowFace(r: TodayRow) {
+  function rowFace(r: BoardRow) {
     const code = state.codes[r.id];
     return <Face code={code} locked={code === "o" && !!blockedBy(r.priority)} steps={r.steps.length} checked={done(r)} />;
   }
 
-  function itemRow(it: TodayItem) {
+  // The ring moves with today's tap: a ✓ adds to it and a ✗ takes from it, as the server will.
+  function strength(r: BoardRow) {
+    const code = state.codes[r.id];
+    if (code === "d") return nextScore(r.score, true);
+    if (code === "f") return nextScore(r.score, false);
+    return r.score;
+  }
+
+  function habitItem(r: BoardRow, key: string, onRemove?: () => void, pending = false) {
+    return (
+      <ItemRow
+        key={key}
+        color={r.color}
+        ring={strength(r)}
+        face={rowFace(r)}
+        name={r.name}
+        label={rowLabel(r)}
+        pending={pending}
+        onTap={() => tapRow(r)}
+        onHold={() => holdRow(r)}
+        onRemove={onRemove}
+      />
+    );
+  }
+
+  function itemRow(it: BoardItem) {
     const row = it.habitId ? byId.get(it.habitId) : undefined;
     const pending = it.id.startsWith("new-");
-    const name = row?.name ?? it.name;
-    const avoided = it.kind === "dont";
-    if (row) {
-      return (
-        <ItemRow
-          key={it.id}
-          face={rowFace(row)}
-          name={name}
-          label={rowLabel(row)}
-          pending={pending}
-          onTap={() => tapRow(row)}
-          onHold={() => holdRow(row)}
-          onRemove={() => run({ gone: { [it.id]: true } }, () => removeItem(it.id))}
-        />
-      );
-    }
+    const remove = () => run({ gone: { [it.id]: true } }, () => removeItem(it.id));
+    if (row) return habitItem(row, it.id, remove, pending);
     const on = state.items[it.id] === true;
     const locked = !on && !!blockedBy(null);
     return (
       <ItemRow
         key={it.id}
         face={<Face code={on ? "d" : "o"} locked={locked} />}
-        name={name}
-        label={`${name}: ${on ? (avoided ? "avoided" : "done") : locked ? "locked" : "not yet"}`}
+        name={it.name}
+        label={`${it.name}: ${on ? (it.kind === "dont" ? "avoided" : "done") : locked ? "locked" : "not yet"}`}
         pending={pending}
         onTap={() => tapItem(it)}
-        onRemove={() => run({ gone: { [it.id]: true } }, () => removeItem(it.id))}
+        onRemove={remove}
       />
     );
   }
 
   const musts = list("must");
   const donts = list("dont");
+  // While a priority is still open, Today shows the priorities first, so a locked must is never a
+  // dead end. One that's already in the musts or don'ts isn't shown twice.
+  const listed = new Set([...musts, ...donts].map((i) => i.habitId));
+  const firstRows = priorityRows.filter((r) => !listed.has(r.id) && state.codes[r.id] !== "r");
+  const firstUp = priorities.some((p) => p.open) && firstRows.length > 0;
   const open = panel ? byId.get(panel.id) : undefined;
   const othersOpen = panel?.kind === "rest" ? rows.filter((x) => x.id !== panel.id && state.codes[x.id] === "o").length : 0;
 
   return (
     <>
-      <Block title="Musts" count={musts.length} placeholder="A task, or a row's name" listId="row-names" onAdd={(t) => addTo("must", t)}>
-        {musts.length > 0 && <ul className="items">{musts.map(itemRow)}</ul>}
-      </Block>
-      <Block title="Don'ts" count={donts.length} placeholder="Like no sugar, or a row's name" listId="row-names" onAdd={(t) => addTo("dont", t)}>
-        {donts.length > 0 && <ul className="items">{donts.map(itemRow)}</ul>}
-      </Block>
-      <datalist id="row-names">
-        {rows.map((r) => (
-          <option key={r.id} value={r.name} />
-        ))}
-      </datalist>
+      {view === "today" && (
+        <>
+          {firstUp && (
+            <section className="blk" aria-label="Do first">
+              <div className="hd">
+                <h2>Do first</h2>
+              </div>
+              <ul className="items">{firstRows.map((r) => habitItem(r, r.id))}</ul>
+            </section>
+          )}
+          <Block title="Musts" count={musts.length} placeholder="A task, or a habit's name" listId="habit-names" onAdd={(t) => addTo("must", t)}>
+            {musts.length > 0 && <ul className="items">{musts.map(itemRow)}</ul>}
+          </Block>
+          <Block title="Don'ts" count={donts.length} placeholder="Like no sugar, or a habit's name" listId="habit-names" onAdd={(t) => addTo("dont", t)}>
+            {donts.length > 0 && <ul className="items">{donts.map(itemRow)}</ul>}
+          </Block>
+          <datalist id="habit-names">
+            {rows.map((r) => (
+              <option key={r.id} value={r.name} />
+            ))}
+          </datalist>
+        </>
+      )}
 
-      <section aria-label="Your rows" className="col" style={{ gap: 4 }}>
-        {rows.length > 0 && <Grid days={days} rows={rows} face={rowFace} label={rowLabel} onTap={tapRow} onHold={holdRow} />}
-        {rows.length > 0 && hint && <p className="mu">Hold a circle to skip a day.</p>}
-        <AddRow first={rows.length === 0} />
-      </section>
+      {view === "habits" && rows.length > 0 && (
+        <section aria-label="Your habits" className="col" style={{ gap: 8 }}>
+          <Grid days={days} rows={rows} face={rowFace} label={rowLabel} strength={strength} onTap={tapRow} onHold={holdRow} />
+          {hint && <p className="mu hint">Tap a name to see or change it. Hold today&apos;s circle to skip a day.</p>}
+        </section>
+      )}
 
       {panel?.kind === "skip" && open && (
         <Sheet key="skip" label={`Skip ${open.name} today`} onClose={() => setPanel(null)}>
@@ -282,7 +327,7 @@ export function Today({
         <Sheet key="rest" label="Skip the rest of today" onClose={() => setPanel(null)}>
           <h2>Skipped: {panel.reason === "sick" ? "sick" : "travel"}</h2>
           <button type="button" className="btn pri wide" onClick={() => skipOthers(panel.reason)}>
-            Skip the other {othersOpen} open {othersOpen === 1 ? "row" : "rows"} too
+            Skip the other {othersOpen} open {othersOpen === 1 ? "habit" : "habits"} too
           </button>
           <button type="button" className="lnk" onClick={() => setPanel(null)}>
             No, just this one
@@ -291,7 +336,7 @@ export function Today({
       )}
 
       {panel?.kind === "steps" && open && (
-        <Sheet key={`steps-${open.id}`} label={open.name} onClose={() => setPanel(null)}>
+        <Sheet key={`steps-${open.id}`} label={open.name} color={open.color} onClose={() => setPanel(null)}>
           <div className="hd">
             <h2>{open.name}</h2>
             <span className="mu">

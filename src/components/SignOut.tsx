@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
-export function SignOut() {
+export function SignOut({ className = "lnk" }: { className?: string }) {
   const router = useRouter();
   return (
-    <button className="lnk" onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/login") } })}>
+    <button type="button" className={className} onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/login") } })}>
       Sign out
     </button>
   );

@@ -17,6 +17,8 @@ export const habits = pgTable(
     priority: integer("priority"),
     // The owner's calendar day (Asia/Kolkata) the row was added. Days before it stay blank, not ✗.
     startDay: date("start_day").notNull(),
+    // One of Loop's 20 colors (lib/palette.ts). null: one is picked from the habit's position.
+    color: integer("color"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("habits_user_idx").on(t.userId)],
@@ -37,6 +39,20 @@ export const marks = pgTable(
     status: text("status").$type<Mark>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.habitId, t.day] }), index("marks_user_idx").on(t.userId)],
+);
+
+// Which weekdays a habit is on, from a day onward (lib/days.ts). A habit with no row is on every day.
+// A change starts the next day, so the past and today keep the plan they had (on the day a habit
+// is added, it starts that day). days: 7 bits, Monday = 1, Tuesday = 2 … Sunday = 64.
+export const habitDays = pgTable(
+  "habit_days",
+  {
+    habitId: uuid("habit_id").notNull().references(() => habits.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    fromDay: date("from_day").notNull(),
+    days: integer("days").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.habitId, t.fromDay] }), index("habit_days_user_idx").on(t.userId)],
 );
 
 // The steps of a routine. A row with at least one step is a routine:

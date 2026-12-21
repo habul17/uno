@@ -26,19 +26,29 @@ await sql`insert into account (id, account_id, provider_id, user_id, password, c
 // Each pattern runs from the row's first day up to today (the last letter):
 // d = done, s = sick, . = nothing (✗ on a past day, still open today).
 // "wake up" has 34 days in a row, so it has earned 1 token (at day 30).
-const samples = [
-  { name: "wake up", priority: 1, days: "d".repeat(34) + ".", steps: [] as string[] },
-  { name: "Morning routine", priority: 2, days: "dddddd.ddddddd.", steps: ["make bed", "drink water", "stretch"] },
-  { name: "read", priority: null, days: "dddddsssdddddd.", steps: [] },
-  { name: "no Instagram", priority: null, days: "ddd.dddddd.", steps: [] },
+// color: one of Loop's 20 (src/lib/palette.ts). "wake up" is white like the owner's own Loop
+// habit; the others have none, so they get the colors picked by position.
+// "gym" was on every day, then from 6 days ago on 3 days a week, picked so that today is a day off.
+const weekday = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
+const gymDays = [1, 3, 5].reduce((bits, back) => bits | (1 << weekday(addDays(now, -back))), 0);
+type Sample = { name: string; priority: number | null; color: number | null; days: string; steps: string[]; plan?: { back: number; days: number }[] };
+const samples: Sample[] = [
+  { name: "wake up", priority: 1, color: 17, days: "d".repeat(34) + ".", steps: [] },
+  { name: "Morning routine", priority: 2, color: null, days: "dddddd.ddddddd.", steps: ["make bed", "drink water", "stretch"] },
+  { name: "read", priority: null, color: null, days: "dddddsssdddddd.", steps: [] },
+  { name: "no Instagram", priority: null, color: null, days: "ddd.dddddd.", steps: [] },
+  { name: "gym", priority: null, color: null, days: "dd.dddd" + ".d.d.d.", steps: [], plan: [{ back: 13, days: 127 }, { back: 6, days: gymDays }] },
 ];
 
 const ids: Record<string, string> = {};
 for (const [position, row] of samples.entries()) {
   const start = addDays(now, -(row.days.length - 1));
-  const [{ id }] = await sql`insert into habits (user_id, name, position, priority, start_day)
-                             values (${userId}, ${row.name}, ${position}, ${row.priority}, ${start}) returning id`;
+  const [{ id }] = await sql`insert into habits (user_id, name, position, priority, start_day, color)
+                             values (${userId}, ${row.name}, ${position}, ${row.priority}, ${start}, ${row.color}) returning id`;
   ids[row.name] = id;
+  for (const p of row.plan ?? []) {
+    await sql`insert into habit_days (habit_id, user_id, from_day, days) values (${id}, ${userId}, ${addDays(now, -p.back)}, ${p.days})`;
+  }
   for (const [i, c] of [...row.days].entries()) {
     const status = c === "d" ? "done" : c === "s" ? "sick" : null;
     if (status) await sql`insert into marks (habit_id, user_id, day, status) values (${id}, ${userId}, ${addDays(start, i)}, ${status})`;

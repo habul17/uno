@@ -34,6 +34,11 @@ export function dayOfMonth(day: string): number {
   return Number(day.slice(8, 10));
 }
 
+// "Dec"
+export function monthShort(day: string): string {
+  return new Date(utc(day)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+}
+
 export function isDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   return addDays(value, 0) === value; // rejects 2026-02-30 and the like

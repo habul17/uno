@@ -2,6 +2,7 @@
 
 import { useOptimistic, useTransition } from "react";
 import { addStep, removeStep } from "@/app/actions";
+import { saving } from "@/lib/saving";
 import { AddInput } from "./ui";
 
 type Step = { id: string; name: string };
@@ -17,10 +18,9 @@ export function StepsEditor({ habitId, steps }: { habitId: string; steps: Step[]
   const list = [...steps, ...state.added].filter((s) => !state.gone[s.id]);
 
   return (
-    <div className="col">
-      <div className="hd">
-        <h2>Steps</h2>
-      </div>
+    <section className="col" style={{ gap: 8 }} aria-label="Steps">
+      <h2>Steps</h2>
+      {list.length === 0 && <p className="mu">Add steps to make this a routine. It gets ✓ when every step is done.</p>}
       {list.length > 0 && (
         <ol className="items">
           {list.map((s) => (
@@ -34,7 +34,7 @@ export function StepsEditor({ habitId, steps }: { habitId: string; steps: Step[]
                 onClick={() =>
                   start(async () => {
                     change({ gone: { [s.id]: true } });
-                    await removeStep(s.id);
+                    await saving(removeStep(s.id));
                   })
                 }
               >
@@ -47,15 +47,15 @@ export function StepsEditor({ habitId, steps }: { habitId: string; steps: Step[]
       {list.length < 20 && (
         <AddInput
           autoFocus={false}
-          placeholder={list.length ? "Add a step" : "Add a step to make this a routine"}
+          placeholder="Add a step"
           onAdd={(text) =>
             start(async () => {
               change({ added: [{ id: `new-${crypto.randomUUID()}`, name: text }] });
-              await addStep(habitId, text);
+              await saving(addStep(habitId, text));
             })
           }
         />
       )}
-    </div>
+    </section>
   );
 }

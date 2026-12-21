@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteHabit } from "@/app/actions";
+import { saving } from "@/lib/saving";
 
 // Two taps instead of a pop-up: the first tap only asks.
 export function DeleteRow({ id }: { id: string }) {
@@ -14,9 +15,9 @@ export function DeleteRow({ id }: { id: string }) {
         className="lnk"
         disabled={pending}
         onBlur={() => setSure(false)}
-        onClick={() => (sure ? start(() => deleteHabit(id)) : setSure(true))}
+        onClick={() => (sure ? start(() => saving(deleteHabit(id))) : setSure(true))}
       >
-        {sure ? "Tap again to delete it and all its days" : "Delete row"}
+        {sure ? "Tap again to delete it and all its days" : "Delete habit"}
       </button>
     </div>
   );
