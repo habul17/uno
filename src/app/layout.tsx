@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#101010", // the top bar's color, so the phone's status bar matches it
+  themeColor: "#161616", // the app's black, so the phone's status bar matches it
   viewportFit: "cover",
 };
 

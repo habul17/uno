@@ -1,9 +1,10 @@
-/* Loop Habit Tracker's dark theme: a grey page, lighter grey cards, a near-black top bar.
-   --hc is a habit's own color (lib/palette.ts), set on its card or line. */
-:root{color-scheme:dark;--bg:#212121;--card:#303030;--bar:#101010;--tx:#F5F5F5;--mu:#9E9E9E;--lo:#525252;--ln:#424242;--hov:rgba(255,255,255,.06)}
+/* One flat black, like the owner's notes app: the page, the bars and the cards are all #161616,
+   with thin #303030 lines between rows and parts. Loop's sizes and marks stay.
+   --hc is a habit's own color (lib/palette.ts), set on its row or line. */
+:root{color-scheme:dark;--bg:#161616;--card:#161616;--bar:#161616;--dv:#303030;--tx:#F5F5F5;--mu:#9E9E9E;--lo:#525252;--ln:#424242;--hov:rgba(255,255,255,.06)}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--tx);background:var(--bg);scrollbar-color:#424242 #212121;-webkit-font-smoothing:antialiased}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--tx);background:var(--bg);scrollbar-color:#424242 #161616;-webkit-font-smoothing:antialiased}
 h1{margin:0;font-size:20px;line-height:1.2;font-weight:500}
 h2{margin:0;font-size:15px;font-weight:500;color:var(--mu)}
 p{margin:0}
@@ -39,7 +40,7 @@ button{cursor:pointer}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:4px;border:0;background:var(--ln);color:var(--tx);font-size:15px;font-weight:500}
 .btn:hover{background:#4C4C4C}
-.btn.pri{background:var(--tx);color:#212121}.btn.pri:hover{background:#fff}
+.btn.pri{background:var(--tx);color:var(--bg)}.btn.pri:hover{background:#fff}
 .btn:disabled{opacity:.4;cursor:default}
 .lnk{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent;color:var(--mu);font-size:15px}
 .lnk:hover{color:var(--tx)}
@@ -52,7 +53,7 @@ input::placeholder,textarea::placeholder{color:#757575}
 .form{gap:24px}
 .chips{display:flex;gap:6px}
 .chip{flex:1;max-width:44px;aspect-ratio:1;padding:0;border:1px solid var(--ln);border-radius:50%;background:transparent;color:var(--mu);font-size:14px;font-weight:700}
-.chip[aria-pressed=true]{border-color:transparent;background:var(--hc,var(--tx));color:#212121}
+.chip[aria-pressed=true]{border-color:transparent;background:var(--hc,var(--tx));color:var(--bg)}
 .swatch-btn{display:flex;align-items:center;gap:12px;min-height:44px;padding:0;border:0;background:transparent;color:var(--tx);text-align:left}
 .swatch-btn .nm{padding:0}
 .sw{display:block;flex:none;width:28px;height:28px;border-radius:50%}
@@ -60,18 +61,16 @@ input::placeholder,textarea::placeholder{color:#757575}
 .sw.big{width:44px;height:44px;padding:0;border:0}
 .sw.big[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--tx)}
 
-/* Habits, like Loop's list: one 48px card per habit, 3px apart. The name stays put on the left.
+/* Habits, like Loop's list: one 48px row per habit, a thin line between rows. The name stays put on the left.
    The days take as many whole 48px columns as fit, and the name gets the rest (at least 160px,
    like Loop's), so no day is ever cut in half at the edge. */
 .gwrap{container-type:inline-size;margin:0 3px}
 .grid{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#424242 transparent;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:160px;scroll-padding-left:calc(100cqw - round(down, 100cqw - 160px, 48px))}
 @media (pointer:coarse){.grid{scrollbar-width:none}.grid::-webkit-scrollbar{display:none}}
-.grid table{margin-top:-3px;border-collapse:separate;border-spacing:0 3px}
+.grid table{border-collapse:separate;border-spacing:0}
 .gname{position:sticky;left:0;z-index:1;padding:0;background:var(--bg);text-align:left;font-weight:400}
 tbody .gname,tbody .gcell{background:var(--card)}
-/* Days are 48px, which isn't a whole number of screen pixels on some phones: each cell's color
-   reaches 1px into the next one, so no faint line shows between them. */
-tbody .gname,tbody .gcell:not(:last-child){box-shadow:1px 0 0 var(--card)}
+tbody tr+tr>*{box-shadow:inset 0 1px 0 var(--dv)}
 .gname a{display:flex;align-items:center;width:160px;width:calc(100cqw - round(down, 100cqw - 160px, 48px));height:48px;padding-right:8px;color:var(--hc)}
 .gname a:hover{background:var(--hov)}
 .sring{flex:none;margin:0 8px}
@@ -119,13 +118,13 @@ tbody .gname,tbody .gcell:not(:last-child){box-shadow:1px 0 0 var(--card)}
 .soon svg{flex:none;color:var(--mu)}
 /* ⋮ on Today: a small menu at the top right, above everything else. */
 .menu{inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--tx)}
-.menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--ln);box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--bg);border:1px solid var(--dv);box-shadow:0 4px 16px rgba(0,0,0,.5)}
 .mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:16px;text-align:left}
 .mi:hover{background:var(--hov)}
 
 /* Press and hold opens a panel from the bottom. */
 .scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6)}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;max-height:80vh;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px calc(16px + env(safe-area-inset-bottom));background:var(--card);border-radius:12px 12px 0 0}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;max-height:80vh;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px calc(16px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--dv);border-bottom:0;border-radius:12px 12px 0 0}
 .sheet h2{color:var(--tx);font-size:17px}
 .sheet:focus{outline:none}
 .btn.wide{width:100%;justify-content:space-between;gap:12px;min-height:52px;text-align:left}
@@ -133,10 +132,12 @@ tbody .gname,tbody .gcell:not(:last-child){box-shadow:1px 0 0 var(--card)}
 .btn.pri.wide{justify-content:center}
 .sheet .lnk{align-self:center}
 .toastbox{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:12;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
-.toast{padding:12px 16px;border-radius:4px;background:var(--ln);color:var(--tx);font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.toast{padding:12px 16px;border-radius:4px;background:var(--dv);color:var(--tx);font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 
-/* A habit's page: Loop's cards, 3px apart, square corners, titles in the habit's color. */
-.cards{display:flex;flex-direction:column;gap:3px;padding:3px 3px 0}
+/* Parts of a page (Today's lists, a habit's Overview, Calendar and Best streaks): a thin line
+   between them. A habit's part titles are in its color. */
+.cards{display:flex;flex-direction:column}
+.cards>.blk~.blk,.cards>.card~.card{border-top:1px solid var(--dv)}
 .card{display:flex;flex-direction:column;gap:16px;padding:16px;background:var(--card)}
 .card>h2{color:var(--hc,var(--tx));font-size:16px;font-weight:400}
 .ov{display:flex;align-items:center;gap:16px}
@@ -152,7 +153,7 @@ tbody .gname,tbody .gcell:not(:last-child){box-shadow:1px 0 0 var(--card)}
 .hist-scroll::-webkit-scrollbar{display:none}
 .wk,.wd{display:flex;flex-direction:column;gap:3px;flex:none}
 .mo{display:block;height:14px;font-size:10px;line-height:14px;color:var(--mu);white-space:nowrap}
-.sq{display:block;width:17px;height:17px;border-radius:2px;background:#3A3A3A}
+.sq{display:block;width:17px;height:17px;border-radius:2px;background:#262626}
 .sq.d{background:var(--hc)}
 .sq.s{background:var(--hc);opacity:.35}
 .sq.x{background:var(--lo)}
@@ -165,7 +166,7 @@ tbody .gname,tbody .gcell:not(:last-child){box-shadow:1px 0 0 var(--card)}
 .runs .mu{flex:none;width:48px;font-size:12px}
 .runs .mu:last-child{text-align:right}
 .track{flex:1;min-width:0}
-.fill{display:block;height:20px;border-radius:2px;background:var(--hc);color:#212121;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.fill{display:block;height:20px;border-radius:2px;background:var(--hc);color:var(--bg);font-size:12px;font-weight:700;line-height:20px;text-align:center}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;color:var(--tx);font-size:15px}
 
 .btn:focus-visible,.lnk:focus-visible,.ic:focus-visible,.chip:focus-visible,.sw.big:focus-visible,.swatch-btn:focus-visible,.tick:focus-visible,.row:focus-visible,.x:focus-visible,.gname a:focus-visible,.soon a:focus-visible,.mi:focus-visible,.tabs a:focus-visible,.grid:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
