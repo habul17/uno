@@ -2,7 +2,6 @@ import { boolean, date, index, integer, pgTable, primaryKey, text, timestamp, uu
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
-export * from "./legacy-schema";
 
 // One row of the home grid.
 export const habits = pgTable(
