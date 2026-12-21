@@ -9,7 +9,7 @@ import { dayIn } from "@/lib/day";
 import { nextScore } from "@/lib/streak";
 import { allChecked, blocker } from "@/lib/today";
 import { Grid, type GridRow } from "./Grid";
-import { Block, Face, ItemRow, Sheet } from "./ui";
+import { Face, Part, PartHead, RemoveSheet, Row, Sheet } from "./ui";
 
 export type BoardRow = GridRow & {
   score: number; // the strength ring when today started (lib/streak.ts)
@@ -29,7 +29,12 @@ type State = {
 };
 type Change = Partial<State>;
 type Reason = "sick" | "travel" | "mistake";
-type Panel = { kind: "skip"; id: string } | { kind: "rest"; id: string; reason: "sick" | "travel" } | { kind: "steps"; id: string } | null;
+type Panel =
+  | { kind: "skip"; id: string }
+  | { kind: "rest"; id: string; reason: "sick" | "travel" }
+  | { kind: "steps"; id: string }
+  | { kind: "remove"; itemId: string }
+  | null;
 
 const SKIP_CODE = { sick: "s", travel: "t" } as const;
 const FAILED = "Didn't save. Tap again.";
@@ -44,7 +49,6 @@ export function Board({
   rows,
   checked,
   items,
-  hint,
 }: {
   view: "today" | "habits";
   today: string;
@@ -53,7 +57,6 @@ export function Board({
   rows: BoardRow[];
   checked: string[];
   items: BoardItem[];
-  hint: boolean;
 }) {
   const router = useRouter();
   const [, start] = useTransition();
@@ -129,30 +132,38 @@ export function Board({
     return true;
   }
 
+  // A tap does the next step, like Loop: ✕ → ✓ → − (a skip: its reason is picked first) → ✕.
   function tapRow(r: BoardRow) {
     if (offToday(r)) return;
     const code = state.codes[r.id];
-    const routine = r.steps.length > 0;
-    if (code === "o") {
+    if (r.steps.length > 0) {
+      // A routine is ✓ once its steps are: a tap opens them (the panel can skip it too).
+      if (code === "o" || code === "d") {
+        if (code === "o" && waits(r.priority)) return;
+        return setPanel({ kind: "steps", id: r.id });
+      }
+      // A skip or a ✗: a tap clears it (always allowed), and a token used today comes back.
+      // A ✗ then opens the steps, unless a priority has to come first.
+      const back = allChecked(r.steps.map((s) => s.id), isChecked) ? "d" : "o";
+      run({ codes: { [r.id]: back } }, () => markToday(r.id, null));
+      if (code === "f" && back === "o" && !waits(r.priority)) setPanel({ kind: "steps", id: r.id });
+      return;
+    }
+    if (code === "o" || code === "f") {
       if (waits(r.priority)) return;
-      if (routine) return setPanel({ kind: "steps", id: r.id });
       return run({ codes: { [r.id]: "d" } }, () => markToday(r.id, "done"));
     }
-    // A finished routine opens its steps, so one can be unticked.
-    if (routine && code === "d") return setPanel({ kind: "steps", id: r.id });
-    // Any other mark: a tap clears it, and a token used today comes back.
-    const back = routine && allChecked(r.steps.map((s) => s.id), isChecked) ? "d" : "o";
-    run({ codes: { [r.id]: back } }, () => markToday(r.id, null));
-  }
-
-  function holdRow(r: BoardRow) {
-    if (offToday(r)) return;
-    if (waits(r.priority)) return;
-    setToast("");
-    setPanel({ kind: "skip", id: r.id });
+    // ✓: the panel opens even behind a lock, so Undo ✓ is always there; a skip reason checks the lock.
+    if (code === "d") {
+      setToast("");
+      return setPanel({ kind: "skip", id: r.id });
+    }
+    // A skip: back to ✕, and a token used today comes back.
+    run({ codes: { [r.id]: "o" } }, () => markToday(r.id, null));
   }
 
   function skip(r: BoardRow, reason: Reason) {
+    if (waits(r.priority)) return;
     const code = reason === "mistake" ? (r.canMistake ? "m" : "f") : SKIP_CODE[reason];
     run({ codes: { [r.id]: code } }, () => skipToday(r.id, reason));
     const others = rows.some((x) => x.id !== r.id && state.codes[x.id] === "o");
@@ -201,8 +212,10 @@ export function Board({
     if (code === "r") return `${r.name}, today: day off`;
     const b = code === "o" ? blockedBy(r.priority) : null;
     if (b) return `${r.name}, today: locked until ${b.name} is done`;
-    if (code === "o" && r.steps.length) return `${r.name}, today: ${done(r)} of ${r.steps.length} steps. Tap for the steps, hold to skip.`;
-    return `${r.name}, today: ${describe(code)}. ${code === "o" ? "Tap to tick, hold to skip." : "Tap to clear."}`;
+    if (r.steps.length && code === "o") return `${r.name}, today: ${done(r)} of ${r.steps.length} steps. Tap for the steps.`;
+    if (r.steps.length && code === "d") return `${r.name}, today: done. Tap for the steps.`;
+    const next = code === "o" || code === "f" ? "Tap to tick." : code === "d" ? "Tap to skip." : "Tap to clear.";
+    return `${r.name}, today: ${describe(code)}. ${next}`;
   }
 
   function rowFace(r: BoardRow) {
@@ -218,19 +231,18 @@ export function Board({
     return r.score;
   }
 
-  function habitItem(r: BoardRow, key: string, onRemove?: () => void, pending = false) {
+  function habitRow(r: BoardRow, key: string, onHold?: () => void, pending = false) {
     return (
-      <ItemRow
+      <Row
         key={key}
         color={r.color}
         ring={strength(r)}
-        face={rowFace(r)}
+        mark={rowFace(r)}
         name={r.name}
         label={rowLabel(r)}
         pending={pending}
         onTap={() => tapRow(r)}
-        onHold={() => holdRow(r)}
-        onRemove={onRemove}
+        onHold={onHold}
       />
     );
   }
@@ -238,19 +250,24 @@ export function Board({
   function itemRow(it: BoardItem) {
     const row = it.habitId ? byId.get(it.habitId) : undefined;
     const pending = it.id.startsWith("new-");
-    const remove = () => run({ gone: { [it.id]: true } }, () => removeItem(it.id));
-    if (row) return habitItem(row, it.id, remove, pending);
+    const askRemove = pending
+      ? undefined
+      : () => {
+          setToast("");
+          setPanel({ kind: "remove", itemId: it.id });
+        };
+    if (row) return habitRow(row, it.id, askRemove, pending);
     const on = state.items[it.id] === true;
     const locked = !on && !!blockedBy(null);
     return (
-      <ItemRow
+      <Row
         key={it.id}
-        face={<Face code={on ? "d" : "o"} locked={locked} />}
+        mark={<Face code={on ? "d" : "o"} locked={locked} />}
         name={it.name}
         label={`${it.name}: ${on ? (it.kind === "dont" ? "avoided" : "done") : locked ? "locked" : "not yet"}`}
         pending={pending}
         onTap={() => tapItem(it)}
-        onRemove={remove}
+        onHold={askRemove}
       />
     );
   }
@@ -262,7 +279,8 @@ export function Board({
   const listed = new Set([...musts, ...donts].map((i) => i.habitId));
   const firstRows = priorityRows.filter((r) => !listed.has(r.id) && state.codes[r.id] !== "r");
   const firstUp = priorities.some((p) => p.open) && firstRows.length > 0;
-  const open = panel ? byId.get(panel.id) : undefined;
+  const open = panel && panel.kind !== "remove" ? byId.get(panel.id) : undefined;
+  const removing = panel?.kind === "remove" ? [...items, ...state.added].find((i) => i.id === panel.itemId) : undefined;
   const othersOpen = panel?.kind === "rest" ? rows.filter((x) => x.id !== panel.id && state.codes[x.id] === "o").length : 0;
 
   return (
@@ -270,19 +288,17 @@ export function Board({
       {view === "today" && (
         <>
           {firstUp && (
-            <section className="blk" aria-label="Do first">
-              <div className="hd">
-                <h2>Do first</h2>
-              </div>
-              <ul className="items">{firstRows.map((r) => habitItem(r, r.id))}</ul>
+            <section className="part" aria-label="Do first">
+              <PartHead title="Do first" />
+              <ul className="rows">{firstRows.map((r) => habitRow(r, r.id))}</ul>
             </section>
           )}
-          <Block title="Musts" count={musts.length} placeholder="A task, or a habit's name" listId="habit-names" onAdd={(t) => addTo("must", t)}>
-            {musts.length > 0 && <ul className="items">{musts.map(itemRow)}</ul>}
-          </Block>
-          <Block title="Don'ts" count={donts.length} placeholder="Like no sugar, or a habit's name" listId="habit-names" onAdd={(t) => addTo("dont", t)}>
-            {donts.length > 0 && <ul className="items">{donts.map(itemRow)}</ul>}
-          </Block>
+          <Part title="Musts" count={musts.length} placeholder="A task, or a habit's name" listId="habit-names" onAdd={(t) => addTo("must", t)}>
+            {musts.length > 0 && <ul className="rows">{musts.map(itemRow)}</ul>}
+          </Part>
+          <Part title="Don'ts" count={donts.length} placeholder="Like no sugar, or a habit's name" listId="habit-names" onAdd={(t) => addTo("dont", t)}>
+            {donts.length > 0 && <ul className="rows">{donts.map(itemRow)}</ul>}
+          </Part>
           <datalist id="habit-names">
             {rows.map((r) => (
               <option key={r.id} value={r.name} />
@@ -291,11 +307,15 @@ export function Board({
         </>
       )}
 
-      {view === "habits" && rows.length > 0 && (
-        <section aria-label="Your habits" className="col" style={{ gap: 8 }}>
-          <Grid days={days} rows={rows} face={rowFace} label={rowLabel} strength={strength} onTap={tapRow} onHold={holdRow} />
-          {hint && <p className="mu hint">Tap a name to see or change it. Hold today&apos;s circle to skip a day.</p>}
-        </section>
+      {view === "habits" && rows.length > 0 && <Grid days={days} rows={rows} face={rowFace} label={rowLabel} strength={strength} onTap={tapRow} />}
+
+      {removing && (
+        <RemoveSheet
+          name={removing.name}
+          action="Remove from list"
+          onDo={() => run({ gone: { [removing.id]: true } }, () => removeItem(removing.id))}
+          onClose={() => setPanel(null)}
+        />
       )}
 
       {panel?.kind === "skip" && open && (
@@ -317,9 +337,24 @@ export function Board({
           <button type="button" className="btn wide" onClick={() => skip(open, "travel")}>
             Travel
           </button>
-          <button type="button" className="lnk" onClick={() => setPanel(null)}>
-            Cancel
-          </button>
+          <div className="links">
+            {/* A ✓ tapped by accident goes back to ✕ here, without a skip in between. */}
+            {open.steps.length === 0 && state.codes[open.id] === "d" && (
+              <button
+                type="button"
+                className="lnk"
+                onClick={() => {
+                  run({ codes: { [open.id]: "o" } }, () => markToday(open.id, null));
+                  setPanel(null);
+                }}
+              >
+                Undo ✓
+              </button>
+            )}
+            <button type="button" className="lnk" onClick={() => setPanel(null)}>
+              Cancel
+            </button>
+          </div>
         </Sheet>
       )}
 
@@ -337,23 +372,32 @@ export function Board({
 
       {panel?.kind === "steps" && open && (
         <Sheet key={`steps-${open.id}`} label={open.name} color={open.color} onClose={() => setPanel(null)}>
-          <div className="hd">
+          <div className="ph">
             <h2>{open.name}</h2>
             <span className="mu">
               {done(open)} of {open.steps.length}
             </span>
           </div>
-          <ul className="items">
+          <ul className="rows">
             {open.steps.map((s) => (
-              <ItemRow
+              <Row
                 key={s.id}
-                face={<Face code={isChecked(s.id) ? "d" : "o"} />}
+                mark={<Face code={isChecked(s.id) ? "d" : "o"} />}
                 name={s.name}
                 label={`${s.name}: ${isChecked(s.id) ? "done" : "not yet"}`}
                 onTap={() => toggleStep(open, s.id)}
               />
             ))}
           </ul>
+          <button
+            type="button"
+            className="btn wide"
+            onClick={() => {
+              if (!waits(open.priority)) setPanel({ kind: "skip", id: open.id });
+            }}
+          >
+            Skip today
+          </button>
           <button type="button" className="lnk" onClick={() => setPanel(null)}>
             Close
           </button>

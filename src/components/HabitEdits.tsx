@@ -7,13 +7,12 @@ import { ColorPicker, DaysPicker } from "./HabitFields";
 
 // On the edit page every change saves the moment it's made: there's no Save button to forget.
 
-export function DaysEdit({ id, value, note }: { id: string; value: number; note: string }) {
+export function DaysEdit({ id, value }: { id: string; value: number }) {
   const [, start] = useTransition();
   const [shown, show] = useOptimistic(value);
   return (
     <DaysPicker
       value={shown}
-      note={note}
       onChange={(days) =>
         start(async () => {
           show(days);

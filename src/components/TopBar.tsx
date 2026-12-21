@@ -5,12 +5,10 @@ import type { ReactNode } from "react";
 // page's own buttons on the right. It stays at the top while the page scrolls.
 export function TopBar({
   title,
-  sub,
   back,
   children,
 }: {
   title: string;
-  sub?: string;
   back?: { href: string; label: string };
   children?: ReactNode;
 }) {
@@ -24,7 +22,6 @@ export function TopBar({
         </Link>
       )}
       <h1>{title}</h1>
-      {sub && <span className="bar-sub">{sub}</span>}
       {children}
     </header>
   );

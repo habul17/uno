@@ -13,7 +13,7 @@ export function DateForm({ today }: { today: string }) {
 
   return (
     <form
-      className="col"
+      className="col addrow"
       style={{ gap: 10 }}
       onSubmit={(e) => {
         e.preventDefault();

@@ -14,10 +14,10 @@ export function LockIcon() {
   );
 }
 
-// What a tick shows, drawn like Loop's marks (the shapes are in globals.css, .mk).
+// What a mark shows, drawn like Loop's (the shapes are in globals.css, .mk).
 // code: a cell letter (lib/cells.ts). ✓ and a skip's − take the habit's color (--hc, set on its
-// card or line); ✕ stays dark grey. Today, before it has a mark: a circle to tap, the steps done
-// so far (like 1/3) for a routine, or a lock while a priority comes first.
+// row); not done ✕ is dark grey, today too, like Loop's. Before today has a mark, a routine shows
+// the steps done so far (like 1/3), and a lock shows while a priority comes first.
 export function Face({ code, locked = false, steps = 0, checked = 0 }: { code: string; locked?: boolean; steps?: number; checked?: number }) {
   if (code === "o" && locked) return <LockIcon />;
   if (code === "o" && steps > 0)
@@ -26,8 +26,9 @@ export function Face({ code, locked = false, steps = 0, checked = 0 }: { code: s
         {checked}/{steps}
       </span>
     );
-  if (code === " ") return null;
-  return <i className={`mk m-${code}`} aria-hidden="true" />;
+  // Not done yet, today or before the habit existed: Loop's grey ✕.
+  const shown = code === "o" || code === " " ? "x" : code;
+  return <i className={`mk m-${shown}`} aria-hidden="true" />;
 }
 
 // The strength ring by a habit's name, drawn like Loop's: the habit's color for how strong it is
@@ -110,10 +111,10 @@ export function useHold() {
   });
 }
 
-// A heading with "+ Add" on the same line, so an empty part takes one line. While adding,
-// "+ Add" turns into "Done". The box never closes by itself: closing it would move
-// everything below it, and a tap there would land in the wrong place.
-export function Block({
+// A part of a page: its heading, with + on the same line when more can be added. While adding,
+// + turns into "Done". The box never closes by itself: closing it would move everything below
+// it, and a tap there would land in the wrong place.
+export function Part({
   title,
   count,
   max = 3,
@@ -134,18 +135,34 @@ export function Block({
   const room = count < max;
   if (adding && !room) setAdding(false); // the list is full: the box goes
   return (
-    <section className="blk" aria-label={title}>
-      <div className="hd">
+    <section className="part" aria-label={title}>
+      <div className="ph">
         <h2>{title}</h2>
-        {room && (
-          <button type="button" className="lnk" onClick={() => setAdding(!adding)}>
-            {adding ? "Done" : "+ Add"}
-          </button>
-        )}
+        {room &&
+          (adding ? (
+            <button type="button" className="lnk" onClick={() => setAdding(false)}>
+              Done
+            </button>
+          ) : (
+            <button type="button" className="ic" aria-label={`Add to ${title}`} onClick={() => setAdding(true)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          ))}
       </div>
       {children}
       {adding && room && <AddInput placeholder={placeholder} listId={listId} onAdd={onAdd} onClose={() => setAdding(false)} />}
     </section>
+  );
+}
+
+// A heading for a part with nothing to add.
+export function PartHead({ title }: { title: string }) {
+  return (
+    <div className="ph">
+      <h2>{title}</h2>
+    </div>
   );
 }
 
@@ -168,7 +185,7 @@ export function AddInput({
   const [value, setValue] = useState("");
   return (
     <form
-      className="inline"
+      className="inline addrow"
       onSubmit={(e) => {
         e.preventDefault();
         const v = value.trim();
@@ -198,43 +215,40 @@ export function AddInput({
   );
 }
 
-// One line of a list: a big tap target (the tick and the name) and a ✕ to take it off.
-// When the line is one of the habits, it shows like it does on Habits: its color and its
-// strength ring (ring: the score, 0 to 1).
-export function ItemRow({
-  face,
+// One row of a list, drawn like a habit row on Habits: the strength ring and the name in the
+// habit's color when it's a habit (ring: its score, 0 to 1), the name alone when it's a task,
+// and the mark on the right (or a value, like "in 3 days"). A tap does the row's next step;
+// holding it (when onHold is given) opens what else can be done with it, like taking it off a list.
+export function Row({
   name,
   label,
+  mark,
+  value,
   onTap,
   onHold,
-  onRemove,
   pending = false,
   color,
   ring,
 }: {
-  face: ReactNode;
   name: string;
   label: string;
+  mark?: ReactNode;
+  value?: string;
   onTap: () => void;
   onHold?: () => void;
-  onRemove?: () => void;
   pending?: boolean;
   color?: string;
   ring?: number;
 }) {
   const hold = useHold();
   return (
-    <li className={color ? "it hab" : "it"} style={hue(color)}>
-      <button type="button" className="row" disabled={pending} aria-label={label} {...(onHold ? hold(onTap, onHold) : { onClick: onTap })}>
-        <span className="fc">{face}</span>
-        {ring !== undefined && <Ring score={ring} />}
-        <span className="nm">{name}</span>
+    <li className={color ? "hab" : undefined} style={hue(color)}>
+      <button type="button" className="lr" disabled={pending} aria-label={label} {...(onHold ? hold(onTap, onHold) : { onClick: onTap })}>
+        {ring !== undefined ? <Ring score={ring} /> : <span className="slot" />}
+        <span className="clamp">{name}</span>
+        {value !== undefined && <span className="val">{value}</span>}
+        {mark !== undefined && <span className="lm">{mark}</span>}
       </button>
-      {onRemove && (
-        <button type="button" className="x" disabled={pending} onClick={onRemove} aria-label={`Take ${name} off the list`}>
-          ✕
-        </button>
-      )}
     </li>
   );
 }
@@ -274,5 +288,27 @@ export function Sheet({ label, onClose, color, children }: { label: string; onCl
         {children}
       </div>
     </>
+  );
+}
+
+// Asks before taking something away: the thing's name, one button to do it, and Cancel.
+export function RemoveSheet({ name, action, onDo, onClose }: { name: string; action: string; onDo: () => void; onClose: () => void }) {
+  return (
+    <Sheet label={`${action}: ${name}`} onClose={onClose}>
+      <h2>{name}</h2>
+      <button
+        type="button"
+        className="btn wide"
+        onClick={() => {
+          onDo();
+          onClose();
+        }}
+      >
+        {action}
+      </button>
+      <button type="button" className="lnk" onClick={onClose}>
+        Cancel
+      </button>
+    </Sheet>
   );
 }

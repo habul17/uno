@@ -1,173 +1,181 @@
-/* One flat black, like the owner's notes app: the page, the bars and the cards are all #161616,
-   with thin #303030 lines between rows and parts. Loop's sizes and marks stay.
-   --hc is a habit's own color (lib/palette.ts), set on its row or line. */
-:root{color-scheme:dark;--bg:#161616;--card:#161616;--bar:#161616;--dv:#303030;--tx:#F5F5F5;--mu:#9E9E9E;--lo:#525252;--ln:#424242;--hov:rgba(255,255,255,.06)}
+/* Loop Habit Tracker's look on one flat black (#161616), like the owner's notes app.
+   Sizes follow Loop's text sizes (20, 16, 14, 12, 10). The owner's phone shows Loop's text at
+   0.91 of those (its font setting), so --fs scales them all: one number to change if it's off.
+   Rows and parts of a page are set apart by space, never by lines.
+   --hc is a habit's own color (lib/palette.ts), set on its row. */
+:root{
+  color-scheme:dark;
+  --bg:#161616;--raised:#1F1F1F;--tx:#F5F5F5;--mu:#9E9E9E;--lo:#525252;--ln:#424242;--hov:rgba(255,255,255,.06);
+  --fs:.91;
+  --t20:calc(20px * var(--fs));--t16:calc(16px * var(--fs));--t14:calc(14px * var(--fs));--t12:calc(12px * var(--fs));--t10:calc(10px * var(--fs));
+  --gap:6px; /* between rows */
+  --part:28px; /* between parts of a page */
+}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--tx);background:var(--bg);scrollbar-color:#424242 #161616;-webkit-font-smoothing:antialiased}
-h1{margin:0;font-size:20px;line-height:1.2;font-weight:500}
-h2{margin:0;font-size:15px;font-weight:500;color:var(--mu)}
+body{font:var(--t14)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--tx);background:var(--bg);scrollbar-color:var(--ln) var(--bg);-webkit-font-smoothing:antialiased}
+h1{margin:0;font-size:var(--t20);line-height:1.2;font-weight:500}
+/* One heading style for every part of every page. */
+h2{margin:0;font-size:var(--t16);line-height:1.3;font-weight:500;color:var(--mu)}
 p{margin:0}
 a{color:inherit;text-decoration:none}
-button,input,select,textarea{font:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 ::selection{background:rgba(255,255,255,.25)}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mu{color:var(--mu);font-size:15px}
+.mu{color:var(--mu)}
 .col{display:flex;flex-direction:column}
-.shell{max-width:560px;margin:0 auto;padding-bottom:calc(88px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
-.body{display:flex;flex-direction:column;gap:28px;padding:20px 16px 0}
+.shell{max-width:560px;margin:0 auto;padding-bottom:calc(80px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+/* A page's content: parts set apart by space. */
+.body{display:flex;flex-direction:column;gap:var(--part);padding:16px 16px 0}
 .login{padding-top:120px;gap:20px}
-.login h1{font-size:32px;font-weight:600}
-.loading{animation:appear .01s linear .6s both}
-@keyframes appear{from{opacity:0}to{opacity:1}}
+.login h1{font-size:calc(32px * var(--fs));font-weight:600}
 
 /* The top bar, like Loop's toolbar: 56px, the title on the left, icons on the right. It stays at
    the top while the page scrolls, and its color reaches both sides of a wide screen. */
-.bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:4px;min-height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4px 0 16px;background:var(--bar);box-shadow:0 0 0 100vmax var(--bar);clip-path:inset(0 -100vmax)}
+.bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:4px;min-height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4px 0 16px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
 .bar.nav{padding-left:4px}
 .bar h1{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bar.nav h1{margin-left:16px}
-.bar-sub{flex:none;padding-right:12px;color:var(--mu);font-size:15px}
-.bar .lnk{padding:0 12px;color:var(--tx);font-weight:500}
+.bar .lnk{padding:0 12px;color:var(--tx);font-size:var(--t16);font-weight:500}
 .ic{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tx)}
 .ic:hover{background:var(--hov)}
 
 /* Two pages, one tap apart. Panels and the scrim sit above this bar. */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);background:var(--bar)}
-.tabs a{flex:1;max-width:200px;display:flex;align-items:center;justify-content:center;min-height:56px;color:var(--mu);font-size:15px;font-weight:500}
-.tabs a[aria-current=page]{color:var(--tx);font-weight:600}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}
+.tabs a{flex:1;max-width:200px;display:flex;align-items:center;justify-content:center;min-height:56px;color:var(--mu);font-size:var(--t14);font-weight:500}
+.tabs a[aria-current=page]{color:var(--tx);font-weight:700}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:4px;border:0;background:var(--ln);color:var(--tx);font-size:15px;font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:4px;border:0;background:var(--ln);color:var(--tx);font-size:var(--t16);font-weight:500}
 .btn:hover{background:#4C4C4C}
 .btn.pri{background:var(--tx);color:var(--bg)}.btn.pri:hover{background:#fff}
 .btn:disabled{opacity:.4;cursor:default}
-.lnk{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent;color:var(--mu);font-size:15px}
+.lnk{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent;color:var(--mu);font-size:var(--t14)}
 .lnk:hover{color:var(--tx)}
 .lnk:disabled{opacity:.4;cursor:default}
 .inline{display:flex;gap:10px}
-input,textarea,select{min-height:44px;width:100%;border:1px solid var(--ln);border-radius:4px;padding:0 12px;background:rgba(255,255,255,.04);color:var(--tx)}
-select{width:auto;background:var(--card)}
+.inline input{flex:1}
+input,textarea,select{min-height:44px;width:100%;border:1px solid var(--ln);border-radius:4px;padding:0 12px;background:var(--raised);color:var(--tx);font-size:var(--t16)}
 input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:0;accent-color:#F5F5F5}
 input::placeholder,textarea::placeholder{color:#757575}
-.form{gap:24px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;color:var(--tx);font-size:var(--t16)}
 .chips{display:flex;gap:6px}
-.chip{flex:1;max-width:44px;aspect-ratio:1;padding:0;border:1px solid var(--ln);border-radius:50%;background:transparent;color:var(--mu);font-size:14px;font-weight:700}
+.chip{flex:1;max-width:44px;aspect-ratio:1;padding:0;border:1px solid var(--ln);border-radius:50%;background:transparent;color:var(--mu);font-size:var(--t14);font-weight:700}
 .chip[aria-pressed=true]{border-color:transparent;background:var(--hc,var(--tx));color:var(--bg)}
-.swatch-btn{display:flex;align-items:center;gap:12px;min-height:44px;padding:0;border:0;background:transparent;color:var(--tx);text-align:left}
-.swatch-btn .nm{padding:0}
-.sw{display:block;flex:none;width:28px;height:28px;border-radius:50%}
+.sw{display:block;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%}
+.swatch-btn{display:flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent}
 .swatches{display:grid;grid-template-columns:repeat(5,44px);gap:12px}
-.sw.big{width:44px;height:44px;padding:0;border:0}
+.sw.big{width:44px;height:44px}
 .sw.big[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--tx)}
+.lock{color:#757575}
+.warn{color:var(--tx)}
 
-/* Habits, like Loop's list: one 48px row per habit, a thin line between rows. The name stays put on the left.
-   The days take as many whole 48px columns as fit, and the name gets the rest (at least 160px,
-   like Loop's), so no day is ever cut in half at the edge. */
+/* Habits, like Loop's list: one 48px row per habit, with space between rows. The name stays put
+   on the left. The days take as many whole 48px columns as fit, and the name gets the rest (at
+   least 160px, like Loop's), so no day is ever cut in half at the edge. */
 .gwrap{container-type:inline-size;margin:0 3px}
-.grid{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#424242 transparent;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:160px;scroll-padding-left:calc(100cqw - round(down, 100cqw - 160px, 48px))}
+.grid{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--ln) transparent;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:160px;scroll-padding-left:calc(100cqw - round(down, 100cqw - 160px, 48px))}
 @media (pointer:coarse){.grid{scrollbar-width:none}.grid::-webkit-scrollbar{display:none}}
-.grid table{border-collapse:separate;border-spacing:0}
+.grid table{border-collapse:separate;border-spacing:0 var(--gap);margin-top:calc(0px - var(--gap))}
 .gname{position:sticky;left:0;z-index:1;padding:0;background:var(--bg);text-align:left;font-weight:400}
-tbody .gname,tbody .gcell{background:var(--card)}
-tbody tr+tr>*{box-shadow:inset 0 1px 0 var(--dv)}
 .gname a{display:flex;align-items:center;width:160px;width:calc(100cqw - round(down, 100cqw - 160px, 48px));height:48px;padding-right:8px;color:var(--hc)}
 .gname a:hover{background:var(--hov)}
 .sring{flex:none;margin:0 8px}
-.pn{flex:none;margin-right:6px;color:var(--mu);font-size:12px;font-weight:700}
-.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:14px;line-height:1.25}
-.gday{scroll-snap-align:start;min-width:48px;width:48px;height:48px;padding:0;font-size:10px;font-weight:700;line-height:1.5;color:var(--mu);text-align:center}
+.pn{flex:none;margin-right:6px;color:var(--mu);font-size:var(--t12);font-weight:700}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:var(--t14);line-height:1.25}
+.gday{scroll-snap-align:start;min-width:48px;width:48px;height:48px;padding:0;font-size:var(--t10);font-weight:700;line-height:1.5;color:var(--mu);text-align:center}
 .gday span{display:block}
 .gcell{min-width:48px;width:48px;height:48px;padding:0;text-align:center}
 .tick{display:flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:0;background:transparent;color:inherit}
 .tick:hover{background:var(--hov)}
-.tick,.row{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.hint{padding:0 16px}
+/* A tap shows at once: on a phone, :hover doesn't. */
+.ic:active,.lr:active,.tick:active,.gname a:active,.mi:active{background:var(--hov)}
+.going{opacity:.5}
+.tick,.lr{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 
-/* Marks, drawn like Loop's: ✓ and a skip's − in the habit's color, ✕ in dark grey, and today's
-   circle to tap. Each is a shape cut out of a block of color. */
-.mk{display:block;flex:none;width:16px;height:16px;margin:auto;background:var(--hc,var(--tx));-webkit-mask:var(--m) center/16px 16px no-repeat;mask:var(--m) center/16px 16px no-repeat}
+/* Marks, drawn like Loop's: ✓ and a skip's − in the habit's color, ✕ (not done) in dark grey.
+   Each is a shape cut out of a block of color, sized like Loop's 14sp marks. */
+.mk{display:block;flex:none;width:15px;height:15px;margin:auto;background:var(--hc,var(--tx));-webkit-mask:var(--m) center/15px 15px no-repeat;mask:var(--m) center/15px 15px no-repeat}
 .m-d{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.8 8.6l3.3 3.3 7.1-7.4' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .m-s,.m-t,.m-m{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8h9' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")}
 .m-f,.m-x{background:var(--lo);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")}
-.m-o{background:var(--mu);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.6' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E")}
 .m-r{background:var(--lo);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='2' fill='black'/%3E%3C/svg%3E")}
-.prog{font-size:11px;font-weight:700;color:var(--mu)}
-.lock{color:#757575}
+.prog{font-size:var(--t12);font-weight:700;color:var(--mu)}
 
-/* Today and Dates: Loop's cards, 3px apart. A card's heading line holds "+ Add". */
-.blk{display:flex;flex-direction:column;padding:2px 16px 8px;background:var(--card)}
-.blk .x{margin-right:-12px}
-.blk .inline{margin:4px 0}
-.blk>form.col{padding-bottom:8px}
-.small{padding:4px 0;font-size:13px}
-.it.hab .nm{color:var(--hc)}
-.row .sring{margin:0 -4px 0 0}
-.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
-.items{list-style:none;margin:0;padding:0}
-.it{display:flex;align-items:center}
-.row{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding:0;border:0;background:transparent;color:var(--tx);text-align:left}
-.row:disabled{opacity:.5;cursor:default}
-.fc{display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none}
-.nm{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35;padding:10px 0}
-.x{flex:none;width:44px;height:44px;padding:0;border:0;background:transparent;color:#757575;font-size:13px}
-.x:hover{color:var(--tx)}
-.inline input{flex:1}
-.soon{list-style:none;margin:0;padding:0}
-.soon a{display:flex;align-items:center;gap:12px;min-height:40px;color:var(--tx)}
-.soon svg{flex:none;color:var(--mu)}
+/* A part of a page: its heading, then its rows. Today's rows look like the habit rows on Habits:
+   the ring and the name in the habit's color, and the mark on the right. */
+.part{display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding-left:16px}
+.ph .ic{margin-right:3px}
+.ph .lnk{padding:0 15px;color:var(--tx);font-size:var(--t16)}
+.rows{list-style:none;margin:0;padding:0 3px;display:flex;flex-direction:column;gap:var(--gap)}
+.lr{display:flex;align-items:center;width:100%;min-height:48px;padding:0;border:0;background:transparent;color:var(--tx);text-align:left}
+.lr:hover{background:var(--hov)}
+.lr:disabled{opacity:.5;cursor:default}
+.lr .clamp{flex:1;min-width:0;padding:4px 0}
+.hab .clamp{color:var(--hc)}
+.slot{flex:none;width:31px} /* where a habit's ring goes, so names line up */
+.lm{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px}
+.val{flex:none;padding:0 13px 0 8px;color:var(--mu);font-size:var(--t14)}
+.addrow{padding:4px 16px 0}
+/* Today and Dates: parts of edge-to-edge rows, like Habits. */
+.parts{display:flex;flex-direction:column;gap:var(--part);padding-top:4px}
+/* Inside a form page or a panel, rows sit at the text's edge. */
+.body .addrow,.sheet .addrow{padding:0}
+.body .rows,.sheet .rows{padding:0}
+.body .slot,.sheet .slot{display:none}
+.body .val{padding-right:0}
+
 /* ⋮ on Today: a small menu at the top right, above everything else. */
 .menu{inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--tx)}
-.menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--bg);border:1px solid var(--dv);box-shadow:0 4px 16px rgba(0,0,0,.5)}
-.mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:16px;text-align:left}
+.menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--raised);box-shadow:0 4px 16px rgba(0,0,0,.6)}
+.mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:var(--t16);text-align:left}
 .mi:hover{background:var(--hov)}
 
-/* Press and hold opens a panel from the bottom. */
+/* A panel from the bottom: a little lighter than the page, over a dimmed page. */
 .scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6)}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;max-height:80vh;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px calc(16px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--dv);border-bottom:0;border-radius:12px 12px 0 0}
-.sheet h2{color:var(--tx);font-size:17px}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;max-height:80vh;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px calc(16px + env(safe-area-inset-bottom));background:var(--raised);border-radius:12px 12px 0 0}
+.sheet h2{color:var(--tx)}
+.sheet .ph{padding-left:0}
 .sheet:focus{outline:none}
 .btn.wide{width:100%;justify-content:space-between;gap:12px;min-height:52px;text-align:left}
-.btn.wide .mu{font-size:14px;font-weight:400}
+.btn.wide .mu{font-size:var(--t14);font-weight:400}
 .btn.pri.wide{justify-content:center}
 .sheet .lnk{align-self:center}
+.sheet .links{display:flex;justify-content:center;gap:40px}
 .toastbox{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:12;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
-.toast{padding:12px 16px;border-radius:4px;background:var(--dv);color:var(--tx);font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.toast{padding:12px 16px;border-radius:4px;background:#303030;color:var(--tx);font-size:var(--t14);box-shadow:0 2px 8px rgba(0,0,0,.5)}
 
-/* Parts of a page (Today's lists, a habit's Overview, Calendar and Best streaks): a thin line
-   between them. A habit's part titles are in its color. */
-.cards{display:flex;flex-direction:column}
-.cards>.blk~.blk,.cards>.card~.card{border-top:1px solid var(--dv)}
-.card{display:flex;flex-direction:column;gap:16px;padding:16px;background:var(--card)}
-.card>h2{color:var(--hc,var(--tx));font-size:16px;font-weight:400}
+/* A habit's page, like Loop's: Overview, Calendar, Best streaks, with titles in the habit's color. */
+.hp h2{color:var(--hc,var(--mu))}
+.hp section{display:flex;flex-direction:column;gap:14px}
 .ov{display:flex;align-items:center;gap:16px}
 .ov .sring{margin:0}
 .ov b,.nums b{display:block;color:var(--hc,var(--tx));font-weight:500;line-height:1.2}
-.ov b{font-size:26px}
-.ov span,.nums span{display:block;color:var(--mu);font-size:12px}
-.ov .mu{margin-left:auto;font-size:13px;text-align:right}
+.ov b{font-size:var(--t20)}
+.ov span,.nums span{display:block;color:var(--mu);font-size:var(--t12)}
+.ov .mu{margin-left:auto;font-size:var(--t14);text-align:right}
 .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.nums b{font-size:18px}
+.nums b{font-size:var(--t16)}
 .hist{display:flex;gap:4px}
 .hist-scroll{flex:1;min-width:0;display:flex;flex-direction:row-reverse;gap:3px;overflow-x:auto;scrollbar-width:none}
 .hist-scroll::-webkit-scrollbar{display:none}
 .wk,.wd{display:flex;flex-direction:column;gap:3px;flex:none}
-.mo{display:block;height:14px;font-size:10px;line-height:14px;color:var(--mu);white-space:nowrap}
+.mo{display:block;height:14px;font-size:var(--t10);line-height:14px;color:var(--mu);white-space:nowrap}
 .sq{display:block;width:17px;height:17px;border-radius:2px;background:#262626}
 .sq.d{background:var(--hc)}
 .sq.s{background:var(--hc);opacity:.35}
 .sq.x{background:var(--lo)}
 .sq.o{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mu)}
 .sq.f{background:transparent}
-.wd span{width:12px;height:17px;font-size:10px;line-height:17px;color:var(--mu);text-align:center}
+.wd span{width:12px;height:17px;font-size:var(--t10);line-height:17px;color:var(--mu);text-align:center}
 .wd .mo{height:14px}
 .runs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .runs li{display:flex;align-items:center;gap:8px}
-.runs .mu{flex:none;width:48px;font-size:12px}
+.runs .mu{flex:none;width:48px;font-size:var(--t12)}
 .runs .mu:last-child{text-align:right}
 .track{flex:1;min-width:0}
-.fill{display:block;height:20px;border-radius:2px;background:var(--hc);color:var(--bg);font-size:12px;font-weight:700;line-height:20px;text-align:center}
-.check{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;color:var(--tx);font-size:15px}
+.fill{display:block;height:20px;border-radius:2px;background:var(--hc);color:var(--bg);font-size:var(--t12);font-weight:700;line-height:20px;text-align:center}
 
-.btn:focus-visible,.lnk:focus-visible,.ic:focus-visible,.chip:focus-visible,.sw.big:focus-visible,.swatch-btn:focus-visible,.tick:focus-visible,.row:focus-visible,.x:focus-visible,.gname a:focus-visible,.soon a:focus-visible,.mi:focus-visible,.tabs a:focus-visible,.grid:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
-.grid:focus-visible,.gname a:focus-visible,.tick:focus-visible{outline-offset:-2px}
+.btn:focus-visible,.lnk:focus-visible,.ic:focus-visible,.chip:focus-visible,.sw:focus-visible,.swatch-btn:focus-visible,.tick:focus-visible,.lr:focus-visible,.gname a:focus-visible,.mi:focus-visible,.tabs a:focus-visible,.grid:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.grid:focus-visible,.gname a:focus-visible,.tick:focus-visible,.lr:focus-visible{outline-offset:-2px}

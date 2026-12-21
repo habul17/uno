@@ -25,7 +25,7 @@ function square(cell: Cell | null, future: boolean): string {
   return "n";
 }
 
-// A habit's page, like Loop's: Overview, Calendar and Best streaks, each on its own card.
+// A habit's page, like Loop's: Overview, Calendar and Best streaks (once there is one).
 // The pencil opens everything that can change.
 export default async function HabitPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -56,8 +56,8 @@ export default async function HabitPage({ params }: { params: Promise<{ id: stri
           </svg>
         </Link>
       </TopBar>
-      <div className="cards" style={hue(habitColor(habit.color, habit.position))}>
-        <section className="card" aria-label="Overview">
+      <div className="body hp" style={hue(habitColor(habit.color, habit.position))}>
+        <section aria-label="Overview">
           <h2>Overview</h2>
           <div className="ov">
             <Ring score={r.score} size={52} width={6} />
@@ -89,7 +89,7 @@ export default async function HabitPage({ params }: { params: Promise<{ id: stri
           </div>
         </section>
 
-        <section className="card" aria-label="Calendar">
+        <section aria-label="Calendar">
           <h2>Calendar</h2>
           <div className="hist">
             {/* Newest week first, laid out right to left: the card opens on this week, and older weeks scroll in from the left. */}
@@ -119,11 +119,9 @@ export default async function HabitPage({ params }: { params: Promise<{ id: stri
           </div>
         </section>
 
-        <section className="card" aria-label="Best streaks">
-          <h2>Best streaks</h2>
-          {runs.length === 0 ? (
-            <p className="mu">Your first ✓ starts one.</p>
-          ) : (
+        {runs.length > 0 && (
+          <section aria-label="Best streaks">
+            <h2>Best streaks</h2>
             <ul className="runs">
               {runs.map((run) => (
                 <li key={run.start}>
@@ -137,8 +135,8 @@ export default async function HabitPage({ params }: { params: Promise<{ id: stri
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </>
   );

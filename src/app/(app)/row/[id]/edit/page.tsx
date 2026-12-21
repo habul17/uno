@@ -8,12 +8,12 @@ import { PriorityPicker } from "@/components/PriorityPicker";
 import { RowName } from "@/components/RowName";
 import { StepsEditor } from "@/components/StepsEditor";
 import { TopBar } from "@/components/TopBar";
-import { today } from "@/lib/day";
 import { daysOn } from "@/lib/days";
 import { colorIndex, habitColor, hue } from "@/lib/palette";
 import { requireUser } from "@/lib/session";
 
 // The pencil on a habit's page: everything about it that can change. Each change saves at once.
+// A change to the days of a habit older than today starts tomorrow (actions.ts, setHabitDays).
 export default async function EditHabitPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
@@ -35,7 +35,6 @@ export default async function EditHabitPage({ params }: { params: Promise<{ id: 
   ]);
   // The days shown are the newest plan, including a change that starts tomorrow.
   const days = daysOn(plan, "9999-12-31");
-  const note = habit.startDay >= today() ? "Changes start today." : "Changes start tomorrow.";
   const taken = Object.fromEntries(others.map((o) => [o.priority!, o.name]));
 
   return (
@@ -48,7 +47,7 @@ export default async function EditHabitPage({ params }: { params: Promise<{ id: 
         </section>
         <section className="col" style={{ gap: 8 }} aria-label="Days">
           <h2>Days</h2>
-          <DaysEdit id={habit.id} value={days} note={note} />
+          <DaysEdit id={habit.id} value={days} />
         </section>
         <section className="col" style={{ gap: 8 }} aria-label="Color">
           <h2>Color</h2>
@@ -56,7 +55,7 @@ export default async function EditHabitPage({ params }: { params: Promise<{ id: 
         </section>
         <PriorityPicker id={habit.id} value={habit.priority} taken={taken} />
         <StepsEditor habitId={habit.id} steps={steps} />
-        <DeleteRow id={habit.id} />
+        <DeleteRow id={habit.id} name={habit.name} />
       </div>
     </>
   );

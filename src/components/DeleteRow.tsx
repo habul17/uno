@@ -3,22 +3,18 @@
 import { useState, useTransition } from "react";
 import { deleteHabit } from "@/app/actions";
 import { saving } from "@/lib/saving";
+import { RemoveSheet } from "./ui";
 
-// Two taps instead of a pop-up: the first tap only asks.
-export function DeleteRow({ id }: { id: string }) {
-  const [sure, setSure] = useState(false);
+// Deleting a habit asks first, in a panel: its days go with it.
+export function DeleteRow({ id, name }: { id: string; name: string }) {
+  const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
   return (
     <div>
-      <button
-        type="button"
-        className="lnk"
-        disabled={pending}
-        onBlur={() => setSure(false)}
-        onClick={() => (sure ? start(() => saving(deleteHabit(id))) : setSure(true))}
-      >
-        {sure ? "Tap again to delete it and all its days" : "Delete habit"}
+      <button type="button" className="lnk" disabled={pending} onClick={() => setAsking(true)}>
+        Delete habit
       </button>
+      {asking && <RemoveSheet name={name} action="Delete it and all its days" onDo={() => start(() => saving(deleteHabit(id)))} onClose={() => setAsking(false)} />}
     </div>
   );
 }

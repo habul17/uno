@@ -30,7 +30,6 @@ export function PriorityPicker({ id, value, taken }: { id: string; value: number
           </option>
         ))}
       </select>
-      <p className="mu">Done first, in order. The rest of today waits.</p>
     </section>
   );
 }

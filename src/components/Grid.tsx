@@ -1,19 +1,21 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import type { ReactNode } from "react";
 import { describe } from "@/lib/cells";
 import { dayOfMonth, monthShort, weekday } from "@/lib/day";
 import { hue } from "@/lib/palette";
-import { Ring, useHold } from "./ui";
+import { Ring } from "./ui";
 
 // cells: one letter per column, today first (see lib/cells.ts). Today's letter is drawn
 // from the live state the parent passes in, so taps show at once.
 export type GridRow = { id: string; name: string; priority: number | null; color: string; cells: string };
 
-// One card per habit, like Loop's list: the strength ring and the name in the habit's color,
+// One row per habit, like Loop's list: the strength ring and the name in the habit's color,
 // then a mark for each day. Today comes first and older days scroll in from the right, while
 // the name stays put. The name takes what's left after as many whole days as fit (globals.css).
+// Like Loop, a day without a ✓ or a skip shows ✕, even before the habit existed (that's only
+// how it looks: streaks and the ring start on the habit's first day).
 export function Grid<R extends GridRow>({
   days,
   rows,
@@ -21,7 +23,6 @@ export function Grid<R extends GridRow>({
   label,
   strength,
   onTap,
-  onHold,
 }: {
   days: string[];
   rows: R[];
@@ -29,9 +30,7 @@ export function Grid<R extends GridRow>({
   label: (row: R) => string;
   strength: (row: R) => number;
   onTap: (row: R) => void;
-  onHold: (row: R) => void;
 }) {
-  const hold = useHold();
   return (
     <div className="gwrap">
       <div className="grid" role="region" aria-label="Your habits, today first. Scroll right for older days." tabIndex={0}>
@@ -61,18 +60,17 @@ export function Grid<R extends GridRow>({
                         {r.priority}
                       </span>
                     )}
-                    {/* Up to 2 lines of the name, so "Morning routine" isn't cut to "Morning r…". */}
-                    <span className="clamp">{r.name}</span>
+                    <Name name={r.name} />
                   </Link>
                 </th>
                 <td className="gcell">
-                  <button type="button" className="tick" aria-label={label(r)} {...hold(() => onTap(r), () => onHold(r))}>
+                  <button type="button" className="tick" aria-label={label(r)} onClick={() => onTap(r)}>
                     {face(r)}
                   </button>
                 </td>
                 {Array.from(r.cells.slice(1), (c, i) => (
                   <td key={days[i + 1]} className="gcell" title={describe(c)}>
-                    {c !== " " && <i className={`mk m-${c}`} role="img" aria-label={describe(c)} />}
+                    <i className={`mk m-${c === " " ? "x" : c}`} role="img" aria-label={describe(c)} />
                   </td>
                 ))}
               </tr>
@@ -82,4 +80,11 @@ export function Grid<R extends GridRow>({
       </div>
     </div>
   );
+}
+
+// Up to 2 lines of the name, so "Morning routine" isn't cut to "Morning r…". It dims the moment
+// it's tapped, until the habit's page shows: on a slow connection the tap still answers at once.
+function Name({ name }: { name: string }) {
+  const { pending } = useLinkStatus();
+  return <span className={pending ? "clamp going" : "clamp"}>{name}</span>;
 }

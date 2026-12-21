@@ -17,6 +17,9 @@ export const testLoginEmail = process.env.NODE_ENV !== "production" ? process.en
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
+  // Every page and every tap checks who is signed in. A signed cookie answers that for 5 minutes,
+  // so most requests skip a database round trip.
+  session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
   emailAndPassword: { enabled: !!testLoginEmail, disableSignUp: true },
   socialProviders: {
     google: {

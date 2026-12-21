@@ -68,7 +68,7 @@ export function NewHabit({ color: firstColor }: { color: number }) {
           <ColorPicker value={color} onChange={setColor} />
         </section>
         {failed && (
-          <p className="mu" role="status">
+          <p className="warn" role="status">
             Didn&apos;t save. Tap Save again.
           </p>
         )}

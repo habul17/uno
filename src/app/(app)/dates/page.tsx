@@ -7,7 +7,7 @@ import { TopBar } from "@/components/TopBar";
 import { daysFrom, inDays, nextOccurrence, shortDate, today } from "@/lib/day";
 import { requireUser } from "@/lib/session";
 
-// Important dates: one card to add a date, one with the list.
+// Important dates: add one, and the list, soonest first. Each shows on Today for the 7 days before it.
 export default async function DatesPage() {
   const user = await requireUser();
   const day = today();
@@ -17,28 +17,23 @@ export default async function DatesPage() {
   const list = rows
     .map((d) => {
       const next = nextOccurrence(d.day, d.yearly, day);
-      const when = d.yearly ? `${shortDate(d.day)} · every year` : `${shortDate(d.day)}, ${d.day.slice(0, 4)}`;
-      return { id: d.id, name: d.name, sort: next ?? "9999", note: next ? `${when} · ${inDays(daysFrom(day, next))}` : `${when} · passed` };
+      const date = d.yearly ? shortDate(d.day) : `${shortDate(d.day)}, ${d.day.slice(0, 4)}`;
+      return { id: d.id, name: d.name, sort: next ?? "9999", when: next ? `${date} · ${inDays(daysFrom(day, next))}` : `${date} · passed` };
     })
     .sort((a, b) => a.sort.localeCompare(b.sort))
-    .map(({ id, name, note }) => ({ id, name, note }));
+    .map(({ id, name, when }) => ({ id, name, when }));
 
   return (
     <>
       <TopBar title="Dates" back={{ href: "/", label: "Back to Today" }} />
-      <div className="cards">
-        <section className="blk" aria-label="Add a date">
-          <div className="hd">
-            <h2>Add a date</h2>
-          </div>
+      <div className="body">
+        <section className="col" style={{ gap: 8 }} aria-label="Add a date">
+          <h2>Add a date</h2>
           <DateForm today={day} />
-          <p className="mu small">It shows on Today for the 7 days before it.</p>
         </section>
         {list.length > 0 && (
-          <section className="blk" aria-label="Your dates">
-            <div className="hd">
-              <h2>Your dates</h2>
-            </div>
+          <section className="col" style={{ gap: 8 }} aria-label="Your dates">
+            <h2>Your dates</h2>
             <DateList dates={list} />
           </section>
         )}

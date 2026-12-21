@@ -64,7 +64,7 @@ export async function loadBoard(userId: string) {
 
   const rows: BoardRow[] = ordered.map((h) => {
     const r = replay(h.startDay, day, byHabit.get(h.id) ?? new Map(), onDays(planBy.get(h.id) ?? []));
-    // One letter per column, today first. Days before the habit existed stay blank.
+    // One letter per column, today first. Days before the habit existed are " " (shown as ✕, like Loop).
     const cells = days.map((d) => (d < h.startDay ? " " : CODE[r.cells[daysFrom(h.startDay, d)] ?? "open"])).join("");
     return {
       id: h.id,
@@ -94,7 +94,5 @@ export async function loadBoard(userId: string) {
     items: items as BoardItem[],
     goals,
     soon,
-    // The "hold to skip" hint goes once a skip has been used.
-    hint: !allMarks.some((m) => m.status !== "done"),
   };
 }

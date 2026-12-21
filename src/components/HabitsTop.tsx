@@ -2,7 +2,7 @@ import Link from "next/link";
 import { TopBar } from "./TopBar";
 
 // The Habits page's top bar: the title and "+", which opens the new habit page.
-// With no habits yet, the page says so and offers the same thing as a button.
+// With no habits yet, the page offers the same thing as a button.
 export function HabitsTop({ empty }: { empty: boolean }) {
   return (
     <>
@@ -15,7 +15,6 @@ export function HabitsTop({ empty }: { empty: boolean }) {
       </TopBar>
       {empty && (
         <div className="body">
-          <p className="mu">No habits yet.</p>
           <div>
             <Link href="/habits/new" className="btn pri">
               Add a habit

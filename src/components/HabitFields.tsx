@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { DAY_LETTERS, DAY_NAMES, daysLabel } from "@/lib/days";
+import { DAY_LETTERS, DAY_NAMES } from "@/lib/days";
 import { COLOR_NAMES, PALETTE } from "@/lib/palette";
 
 // The weekdays a habit is on: 7 round buttons, M to S. The last day that's on can't be turned off.
-// note: a line after the summary, like "Changes start tomorrow."
-export function DaysPicker({ value, onChange, note }: { value: number; onChange: (days: number) => void; note?: string }) {
+export function DaysPicker({ value, onChange }: { value: number; onChange: (days: number) => void }) {
   const [warn, setWarn] = useState(false);
   return (
-    <div className="col" style={{ gap: 8 }}>
+    <>
       <div className="chips" role="group" aria-label="Days">
         {DAY_LETTERS.map((letter, i) => (
           <button
@@ -28,23 +27,25 @@ export function DaysPicker({ value, onChange, note }: { value: number; onChange:
           </button>
         ))}
       </div>
-      <p className="mu" role="status">
-        {warn ? "A habit needs at least one day." : note ? `${daysLabel(value)}. ${note}` : daysLabel(value)}
-      </p>
-    </div>
+      {warn && (
+        <p className="warn" role="status">
+          A habit needs at least one day.
+        </p>
+      )}
+    </>
   );
 }
 
-// The habit's color: the one picked shows first; tapping it opens Loop's 20 to choose from.
+// The habit's color: one round swatch. Tapping it opens Loop's 20 colors to choose from.
 export function ColorPicker({ value, onChange }: { value: number; onChange: (index: number) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="col" style={{ gap: 12 }}>
-      <button type="button" className="swatch-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="sw" style={{ background: PALETTE[value] }} aria-hidden="true" />
-        <span className="nm">{COLOR_NAMES[value][0].toUpperCase() + COLOR_NAMES[value].slice(1)}</span>
-        <span className="mu">{open ? "Close" : "Change"}</span>
-      </button>
+    <>
+      <div>
+        <button type="button" className="swatch-btn" aria-expanded={open} aria-label={`Color: ${COLOR_NAMES[value]}`} onClick={() => setOpen(!open)}>
+          <span className="sw" style={{ background: PALETTE[value] }} aria-hidden="true" />
+        </button>
+      </div>
       {open && (
         <div className="swatches" role="radiogroup" aria-label="Color">
           {PALETTE.map((c, i) => (
@@ -64,6 +65,6 @@ export function ColorPicker({ value, onChange }: { value: number; onChange: (ind
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
