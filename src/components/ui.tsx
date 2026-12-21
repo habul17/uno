@@ -1,9 +1,38 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition, type ReactNode } from "react";
 import { hue } from "@/lib/palette";
+import { saving } from "@/lib/saving";
 
 // Small pieces the pages share.
+
+// A change on a form page, shown at once (show) and then saved (action). If the save fails, the page
+// stays where it is, the field goes back to what's saved, and <SaveFailed> says so in one line.
+export function useSave() {
+  const [failed, setFailed] = useState(false);
+  const [, start] = useTransition();
+  function save(show: () => void, action: () => Promise<unknown>) {
+    setFailed(false);
+    start(async () => {
+      show();
+      try {
+        await saving(action());
+      } catch {
+        setFailed(true);
+      }
+    });
+  }
+  return { failed, save };
+}
+
+export function SaveFailed({ failed }: { failed: boolean }) {
+  if (!failed) return null;
+  return (
+    <p className="warn" role="status">
+      Didn&apos;t save. Try again.
+    </p>
+  );
+}
 
 export function LockIcon() {
   return (

@@ -1,40 +1,30 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 import { setHabitColor, setHabitDays } from "@/app/actions";
-import { saving } from "@/lib/saving";
 import { ColorPicker, DaysPicker } from "./HabitFields";
+import { SaveFailed, useSave } from "./ui";
 
 // On the edit page every change saves the moment it's made: there's no Save button to forget.
 
 export function DaysEdit({ id, value }: { id: string; value: number }) {
-  const [, start] = useTransition();
+  const { failed, save } = useSave();
   const [shown, show] = useOptimistic(value);
   return (
-    <DaysPicker
-      value={shown}
-      onChange={(days) =>
-        start(async () => {
-          show(days);
-          await saving(setHabitDays(id, days));
-        })
-      }
-    />
+    <>
+      <DaysPicker value={shown} onChange={(days) => save(() => show(days), () => setHabitDays(id, days))} />
+      <SaveFailed failed={failed} />
+    </>
   );
 }
 
 export function ColorEdit({ id, value }: { id: string; value: number }) {
-  const [, start] = useTransition();
+  const { failed, save } = useSave();
   const [shown, show] = useOptimistic(value);
   return (
-    <ColorPicker
-      value={shown}
-      onChange={(index) =>
-        start(async () => {
-          show(index);
-          await saving(setHabitColor(id, index));
-        })
-      }
-    />
+    <>
+      <ColorPicker value={shown} onChange={(index) => save(() => show(index), () => setHabitColor(id, index))} />
+      <SaveFailed failed={failed} />
+    </>
   );
 }

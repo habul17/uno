@@ -1,12 +1,12 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 import { setPriority } from "@/app/actions";
-import { saving } from "@/lib/saving";
+import { SaveFailed, useSave } from "./ui";
 
 // None, 1, 2 or 3. Picking a number another row has moves it here, and the label says so first.
 export function PriorityPicker({ id, value, taken }: { id: string; value: number | null; taken: Record<number, string> }) {
-  const [, start] = useTransition();
+  const { failed, save } = useSave();
   const [shown, show] = useOptimistic(value);
   return (
     <section className="col" style={{ gap: 8 }} aria-label="Priority">
@@ -16,10 +16,7 @@ export function PriorityPicker({ id, value, taken }: { id: string; value: number
         value={shown ?? ""}
         onChange={(e) => {
           const next = e.target.value ? Number(e.target.value) : null;
-          start(async () => {
-            show(next);
-            await saving(setPriority(id, next));
-          });
+          save(() => show(next), () => setPriority(id, next));
         }}
       >
         <option value="">None</option>
@@ -30,6 +27,7 @@ export function PriorityPicker({ id, value, taken }: { id: string; value: number
           </option>
         ))}
       </select>
+      <SaveFailed failed={failed} />
     </section>
   );
 }

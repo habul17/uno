@@ -1,9 +1,8 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { addStep, removeStep } from "@/app/actions";
-import { saving } from "@/lib/saving";
-import { AddInput, RemoveSheet, Row } from "./ui";
+import { AddInput, RemoveSheet, Row, SaveFailed, useSave } from "./ui";
 
 type Step = { id: string; name: string };
 type State = { added: Step[]; gone: Record<string, boolean> };
@@ -11,7 +10,7 @@ type State = { added: Step[]; gone: Record<string, boolean> };
 // A habit with steps is a routine: it gets ✓ when every step is ticked.
 // Tapping or holding a step asks before removing it (holding removes things on every page).
 export function StepsEditor({ habitId, steps }: { habitId: string; steps: Step[] }) {
-  const [, start] = useTransition();
+  const { failed, save } = useSave();
   const [removing, setRemoving] = useState<Step | null>(null);
   const [state, change] = useOptimistic<State, Partial<State>>({ added: [], gone: {} }, (s, c) => ({
     added: [...s.added, ...(c.added ?? [])],
@@ -41,22 +40,23 @@ export function StepsEditor({ habitId, steps }: { habitId: string; steps: Step[]
           autoFocus={false}
           placeholder="Add a step"
           onAdd={(text) =>
-            start(async () => {
-              change({ added: [{ id: `new-${crypto.randomUUID()}`, name: text }] });
-              await saving(addStep(habitId, text));
-            })
+            save(
+              () => change({ added: [{ id: `new-${crypto.randomUUID()}`, name: text }] }),
+              () => addStep(habitId, text),
+            )
           }
         />
       )}
+      <SaveFailed failed={failed} />
       {removing && (
         <RemoveSheet
           name={removing.name}
           action="Remove step"
           onDo={() =>
-            start(async () => {
-              change({ gone: { [removing.id]: true } });
-              await saving(removeStep(removing.id));
-            })
+            save(
+              () => change({ gone: { [removing.id]: true } }),
+              () => removeStep(removing.id),
+            )
           }
           onClose={() => setRemoving(null)}
         />

@@ -410,18 +410,20 @@ export function Board({
               />
             ))}
           </ul>
-          <button
-            type="button"
-            className="btn wide"
-            onClick={() => {
-              if (!waits(open.priority)) setPanel({ kind: "skip", id: open.id });
-            }}
-          >
-            Skip today
-          </button>
-          <button type="button" className="lnk" onClick={() => setPanel(null)}>
-            Close
-          </button>
+          <div className="links">
+            <button
+              type="button"
+              className="lnk"
+              onClick={() => {
+                if (!waits(open.priority)) setPanel({ kind: "skip", id: open.id });
+              }}
+            >
+              Skip today
+            </button>
+            <button type="button" className="lnk" onClick={() => setPanel(null)}>
+              Close
+            </button>
+          </div>
         </Sheet>
       )}
 
