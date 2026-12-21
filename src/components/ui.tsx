@@ -60,6 +60,24 @@ export function Ring({ score, size = 15, width = 3 }: { score: number; size?: nu
 // Tap and press-and-hold on the same button. Holding (or a right click, or the menu key)
 // calls onHold; the click that follows a hold is swallowed. Moving the finger, as in a
 // sideways scroll, cancels the hold.
+// After a hold opens a popup, lifting the finger can send a tap to whatever is under it now: with the
+// popup in the middle of the screen, that could be its Cancel or Remove button. This drops that one tap.
+function dropTheLiftTap() {
+  const drop = (e: MouseEvent) => {
+    window.removeEventListener("click", drop, true); // only that one tap
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const lifted = () => {
+    window.removeEventListener("pointerup", lifted, true);
+    window.removeEventListener("pointercancel", lifted, true);
+    window.addEventListener("click", drop, true);
+    window.setTimeout(() => window.removeEventListener("click", drop, true), 150);
+  };
+  window.addEventListener("pointerup", lifted, true);
+  window.addEventListener("pointercancel", lifted, true);
+}
+
 export function useHold() {
   const timer = useRef<number | undefined>(undefined);
   const held = useRef(false);
@@ -82,6 +100,7 @@ export function useHold() {
         timer.current = undefined;
         held.current = true;
         navigator.vibrate?.(15);
+        dropTheLiftTap();
         onHold();
       }, 450);
     },
@@ -253,17 +272,32 @@ export function Row({
   );
 }
 
-// A panel from the bottom of the screen. Esc or a tap outside closes it.
-export function Sheet({ label, onClose, color, children }: { label: string; onClose: () => void; color?: string; children: ReactNode }) {
+// A popup in the middle of the screen, over a blurred page. Esc or a tap outside closes it.
+// typeFirst: the first box gets the cursor, so the keyboard is up at once (for a panel that asks for text).
+export function Sheet({
+  label,
+  onClose,
+  color,
+  typeFirst = false,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  color?: string;
+  typeFirst?: boolean;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const openedAt = useRef(0);
+  const typeAtOnce = useRef(typeFirst); // read once, when the panel opens
   const close = useEffectEvent(() => onClose());
 
   useEffect(() => {
     openedAt.current = performance.now();
     const before = document.activeElement as HTMLElement | null;
-    // Focus the panel, not its first button: a stray Enter mustn't pick an option (like spending a token).
-    ref.current?.focus();
+    // Otherwise the panel itself, not its first button: a stray Enter mustn't pick an option (like spending a token).
+    const box = typeAtOnce.current ? ref.current?.querySelector("input") : null;
+    (box ?? ref.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
@@ -271,6 +305,24 @@ export function Sheet({ label, onClose, color, children }: { label: string; onCl
     return () => {
       document.removeEventListener("keydown", onKey);
       before?.focus?.();
+    };
+  }, []);
+
+  // A phone's keyboard covers the bottom of the screen without moving what's fixed there, so a
+  // popup you type in centers itself in what's left above it. (Not while the page is pinch-zoomed.)
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!typeAtOnce.current || !vv) return;
+    const place = () => {
+      const covered = vv.scale === 1 ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      ref.current?.style.setProperty("--kb", `${covered}px`);
+    };
+    place();
+    vv.addEventListener("resize", place);
+    vv.addEventListener("scroll", place);
+    return () => {
+      vv.removeEventListener("resize", place);
+      vv.removeEventListener("scroll", place);
     };
   }, []);
 

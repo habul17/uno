@@ -125,6 +125,10 @@ input::placeholder,textarea::placeholder{color:#757575}
 .body .rows,.sheet .rows{padding:0}
 .body .slot,.sheet .slot{display:none}
 .body .val{padding-right:0}
+/* A list with no habits in it (Dates): names start at the page's edge, like the text on other pages. */
+.rows.plain{padding-top:8px}
+.plain .slot{display:none}
+.plain .lr{padding-left:13px}
 
 /* ⋮ on Today: a small menu at the top right, above everything else. */
 .menu{inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--tx)}
@@ -132,9 +136,12 @@ input::placeholder,textarea::placeholder{color:#757575}
 .mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:var(--t16);text-align:left}
 .mi:hover{background:var(--hov)}
 
-/* A panel from the bottom: a little lighter than the page, over a dimmed page. */
-.scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6)}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;max-height:80vh;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px calc(16px + env(safe-area-inset-bottom));background:var(--raised);border-radius:12px 12px 0 0}
+/* A popup: a little lighter than the page, which is dimmed and blurred behind it. */
+.scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .12s ease-out}
+/* A popup sits in the middle of what you can see: above a phone's keyboard while you type (--kb). */
+.sheet{position:fixed;inset:0 0 var(--kb,0px) 0;z-index:11;width:min(calc(100% - 32px),420px);height:fit-content;max-height:calc(100% - var(--kb,0px) - 32px);margin:auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px 12px;background:var(--raised);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5);animation:fade .12s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.scrim,.sheet{animation:none}}
 .sheet h2{color:var(--tx)}
 .sheet .ph{padding-left:0}
 .sheet:focus{outline:none}
