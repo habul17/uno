@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Uno",
     short_name: "Uno",
-    description: "One app per week.",
+    description: "One day at a time.",
     start_url: "/",
     display: "standalone",
     background_color: "#0A0A0A",

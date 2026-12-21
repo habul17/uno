@@ -1,107 +1,349 @@
 "use server";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, count, eq, isNotNull, max, or, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { apps, STATUSES, type Status, tasks, weeks } from "@/db/schema";
+import {
+  dayItems,
+  habits,
+  importantDates,
+  ITEM_KINDS,
+  marks,
+  routineSteps,
+  stepChecks,
+  weekGoals,
+  type ItemKind,
+  type Mark,
+} from "@/db/schema";
+import { isDay, mondayOf, today } from "@/lib/day";
 import { requireUser } from "@/lib/session";
-import { weekStart } from "@/lib/week";
+import { replay } from "@/lib/streak";
+import { blocker } from "@/lib/today";
+
+// Every action takes ids only and works out "today" itself, so a past day can never change.
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const MAX_ITEMS = 3; // musts, don'ts and week goals
+const MAX_STEPS = 20;
 
 function refresh() {
   revalidatePath("/", "layout");
 }
 
-async function ownApp(userId: string, appId: string) {
-  const [app] = await db.select().from(apps).where(and(eq(apps.id, appId), eq(apps.userId, userId)));
-  if (!app) throw new Error("App not found");
-  return app;
+function id(value: unknown): string {
+  if (typeof value !== "string" || !UUID.test(value)) throw new Error("Not found");
+  return value;
 }
 
-export async function pickApp(appId: string | null) {
+function cleanName(name: unknown) {
+  return typeof name === "string" ? name.trim().slice(0, 80) : "";
+}
+
+async function ownHabit(userId: string, habitId: unknown) {
+  const [habit] = await db.select().from(habits).where(and(eq(habits.id, id(habitId)), eq(habits.userId, userId)));
+  if (!habit) throw new Error("Row not found");
+  return habit;
+}
+
+// The owner's priorities with today's marks, as blocker() wants them.
+function prioritiesOf(rows: { id: string; name: string; priority: number | null; status: Mark | null }[]) {
+  return rows.filter((r) => r.priority !== null).map((r) => ({ id: r.id, name: r.name, priority: r.priority!, open: r.status === null }));
+}
+
+// Everything a tap on a row needs, in one trip to the database, while the session is checked
+// at the same time: the row (found by its id, or by one of its steps), whether it's a routine,
+// and its owner's priorities with today's marks. Taps feel slow when each one waits on several trips.
+async function rowFor(target: SQL) {
+  const day = today();
+  const [user, rows] = await Promise.all([
+    requireUser(),
+    db
+      .select({
+        id: habits.id,
+        userId: habits.userId,
+        name: habits.name,
+        priority: habits.priority,
+        startDay: habits.startDay,
+        status: marks.status,
+        routine: sql<boolean>`exists (select 1 from routine_steps s where s.habit_id = ${habits.id})`,
+        target: sql<boolean>`${habits.id} = ${target}`,
+      })
+      .from(habits)
+      .leftJoin(marks, and(eq(marks.habitId, habits.id), eq(marks.day, day)))
+      .where(
+        and(
+          sql`${habits.userId} = (select h2.user_id from habits h2 where h2.id = ${target})`,
+          or(sql`${habits.id} = ${target}`, isNotNull(habits.priority)),
+        ),
+      ),
+  ]);
+  const habit = rows.find((r) => r.target);
+  if (!habit || habit.userId !== user.id) throw new Error("Row not found");
+  // Setting a mark waits for the priorities in front of it. Clearing one never does,
+  // so nothing can get stuck.
+  const waitsFor = blocker(prioritiesOf(rows), habit.priority);
+  return { user, day, habit, waitsFor };
+}
+
+function mustBeFree(waitsFor: { name: string } | null) {
+  if (waitsFor) throw new Error(`Do ${waitsFor.name} first`);
+}
+
+// Gives a routine its done mark once every step is ticked today. It never takes a mark away.
+// Returned unrun, so it can go in a batch.
+function completeRoutine(habitId: string, userId: string, day: string) {
+  return db.execute(sql`
+    insert into ${marks} (habit_id, user_id, day, status)
+    select ${habitId}::uuid, ${userId}, ${day}::date, 'done'
+    where exists (select 1 from ${routineSteps} where habit_id = ${habitId}::uuid)
+      and not exists (
+        select 1 from ${routineSteps} s
+        where s.habit_id = ${habitId}::uuid
+          and not exists (select 1 from ${stepChecks} c where c.step_id = s.id and c.day = ${day}::date))
+    on conflict do nothing`);
+}
+
+// ---- Rows ----
+
+export async function addHabit(name: string) {
   const user = await requireUser();
-  if (appId) await ownApp(user.id, appId);
-  const ws = weekStart();
+  const clean = cleanName(name);
+  if (!clean) return;
+  const [{ top }] = await db.select({ top: max(habits.position) }).from(habits).where(eq(habits.userId, user.id));
+  await db.insert(habits).values({ userId: user.id, name: clean, position: (top ?? -1) + 1, startDay: today() });
+  refresh();
+}
+
+export async function renameHabit(habitId: string, name: string) {
+  const user = await requireUser();
+  const habit = await ownHabit(user.id, habitId);
+  const clean = cleanName(name);
+  if (!clean) return;
+  await db.update(habits).set({ name: clean }).where(eq(habits.id, habit.id));
+  refresh();
+}
+
+export async function deleteHabit(habitId: string) {
+  const user = await requireUser();
+  const habit = await ownHabit(user.id, habitId);
+  await db.delete(habits).where(eq(habits.id, habit.id));
+  refresh();
+  redirect("/");
+}
+
+// 1, 2 or 3 moves here from whichever row had it. null makes it an ordinary row again.
+export async function setPriority(habitId: string, priority: number | null) {
+  const user = await requireUser();
+  if (priority !== null && priority !== 1 && priority !== 2 && priority !== 3) throw new Error("Priority is 1, 2 or 3");
+  const habit = await ownHabit(user.id, habitId);
+  if (priority === null) {
+    await db.update(habits).set({ priority: null }).where(eq(habits.id, habit.id));
+  } else {
+    await db.batch([
+      db.update(habits).set({ priority: null }).where(and(eq(habits.userId, user.id), eq(habits.priority, priority))),
+      db.update(habits).set({ priority }).where(eq(habits.id, habit.id)),
+    ]);
+  }
+  refresh();
+}
+
+// ---- Today's marks ----
+
+// "done" ticks a row. null clears today's mark, whatever it was (a token used today comes back).
+export async function markToday(habitId: string, mark: "done" | null) {
+  if (mark !== "done" && mark !== null) throw new Error("Unknown mark");
+  const { user, day, habit, waitsFor } = await rowFor(sql`${id(habitId)}::uuid`);
+  if (mark === null) {
+    await db.batch([
+      db.delete(marks).where(and(eq(marks.habitId, habit.id), eq(marks.day, day))),
+      // A routine whose steps are all ticked goes back to done once its skip is cleared.
+      completeRoutine(habit.id, user.id, day),
+    ]);
+  } else {
+    if (habit.routine) throw new Error("A routine is done by ticking its steps");
+    mustBeFree(waitsFor);
+    await db
+      .insert(marks)
+      .values({ habitId: habit.id, userId: user.id, day, status: "done" })
+      .onConflictDoUpdate({ target: [marks.habitId, marks.day], set: { status: "done" } });
+  }
+  refresh();
+}
+
+// A skip keeps the streak. My mistake spends a token; when it can't (no token, or yesterday
+// was one too), the day is marked ✗ instead, so a stuck priority still unlocks the next one.
+export async function skipToday(habitId: string, reason: "sick" | "travel" | "mistake") {
+  if (reason !== "sick" && reason !== "travel" && reason !== "mistake") throw new Error("Unknown reason");
+  const { user, day, habit, waitsFor } = await rowFor(sql`${id(habitId)}::uuid`);
+  mustBeFree(waitsFor);
+  let status: Mark = reason;
+  if (reason === "mistake") {
+    const rows = await db.select({ day: marks.day, status: marks.status }).from(marks).where(eq(marks.habitId, habit.id));
+    const { canMistake } = replay(habit.startDay, day, new Map(rows.map((r) => [r.day, r.status])));
+    if (!canMistake) status = "fail";
+  }
   await db
-    .insert(weeks)
-    .values({ userId: user.id, weekStart: ws, appId })
-    .onConflictDoUpdate({ target: [weeks.userId, weeks.weekStart], set: { appId } });
+    .insert(marks)
+    .values({ habitId: habit.id, userId: user.id, day, status })
+    .onConflictDoUpdate({ target: [marks.habitId, marks.day], set: { status } });
   refresh();
 }
 
-export async function addApp(name: string) {
+// After a Sick or Travel skip: the same skip for every row still open today. Marks already there stay.
+export async function skipRest(reason: "sick" | "travel") {
+  if (reason !== "sick" && reason !== "travel") throw new Error("Unknown reason");
   const user = await requireUser();
-  const clean = name.trim().slice(0, 80);
+  await db.execute(sql`
+    insert into ${marks} (habit_id, user_id, day, status)
+    select id, user_id, ${today()}::date, ${reason} from ${habits} where user_id = ${user.id}
+    on conflict do nothing`);
+  refresh();
+}
+
+// ---- Routine steps ----
+
+export async function checkStep(stepId: string, checked: boolean) {
+  const step = id(stepId);
+  const { user, day, habit, waitsFor } = await rowFor(sql`(select habit_id from routine_steps where id = ${step}::uuid)`);
+  if (checked) {
+    mustBeFree(waitsFor);
+    await db.batch([
+      db.insert(stepChecks).values({ stepId: step, userId: user.id, day }).onConflictDoNothing(),
+      completeRoutine(habit.id, user.id, day),
+    ]);
+  } else {
+    await db.batch([
+      db.delete(stepChecks).where(and(eq(stepChecks.stepId, step), eq(stepChecks.day, day))),
+      // Not every step is ticked any more, so the routine is open again. A skip stays.
+      db.delete(marks).where(and(eq(marks.habitId, habit.id), eq(marks.day, day), eq(marks.status, "done"))),
+    ]);
+  }
+  refresh();
+}
+
+// A new step doesn't take away a ✓ the routine already has today.
+export async function addStep(habitId: string, name: string) {
+  const user = await requireUser();
+  const habit = await ownHabit(user.id, habitId);
+  const clean = cleanName(name);
   if (!clean) return;
-  await db.insert(apps).values({ userId: user.id, name: clean });
+  const [{ n, top }] = await db
+    .select({ n: count(), top: max(routineSteps.position) })
+    .from(routineSteps)
+    .where(eq(routineSteps.habitId, habit.id));
+  if (n >= MAX_STEPS) return;
+  await db.insert(routineSteps).values({ habitId: habit.id, userId: user.id, name: clean, position: (top ?? -1) + 1 });
   refresh();
 }
 
-export async function setStatus(appId: string, status: Status) {
+export async function removeStep(stepId: string) {
   const user = await requireUser();
-  if (!STATUSES.includes(status)) return;
-  await ownApp(user.id, appId);
-  await db.update(apps).set({ status }).where(and(eq(apps.id, appId), eq(apps.userId, user.id)));
+  const [step] = await db
+    .delete(routineSteps)
+    .where(and(eq(routineSteps.id, id(stepId)), eq(routineSteps.userId, user.id)))
+    .returning({ habitId: routineSteps.habitId });
+  // The steps left may all be ticked already.
+  if (step) await completeRoutine(step.habitId, user.id, today());
   refresh();
 }
 
-export async function saveDetails(appId: string, data: { notes?: string; liveUrl?: string; repoUrl?: string; folder?: string }) {
-  const user = await requireUser();
-  await ownApp(user.id, appId);
-  const set: Partial<typeof apps.$inferInsert> = {};
-  if (data.notes !== undefined) set.notes = data.notes.slice(0, 5000);
-  if (data.liveUrl !== undefined) set.liveUrl = data.liveUrl.trim().slice(0, 300);
-  if (data.repoUrl !== undefined) set.repoUrl = data.repoUrl.trim().slice(0, 300);
-  if (data.folder !== undefined) set.folder = data.folder.trim().slice(0, 300);
-  await db.update(apps).set(set).where(and(eq(apps.id, appId), eq(apps.userId, user.id)));
-  refresh();
-}
+// ---- Today's musts and don'ts ----
 
-export async function setArchived(appId: string, archived: boolean) {
+// Text that matches a row's name links that row: its tick shows in both places.
+// Anything else is a task just for today.
+export async function addItem(kind: ItemKind, text: string) {
   const user = await requireUser();
-  await ownApp(user.id, appId);
-  await db.update(apps).set({ archived }).where(and(eq(apps.id, appId), eq(apps.userId, user.id)));
-  refresh();
-}
-
-export async function deleteApp(appId: string) {
-  const user = await requireUser();
-  await ownApp(user.id, appId);
-  await db.delete(apps).where(and(eq(apps.id, appId), eq(apps.userId, user.id)));
-  refresh();
-}
-
-export async function addTask(appId: string, title: string) {
-  const user = await requireUser();
-  await ownApp(user.id, appId);
-  const clean = title.trim().slice(0, 200);
+  if (!ITEM_KINDS.includes(kind)) throw new Error("Unknown list");
+  const clean = cleanName(text);
   if (!clean) return;
-  const existing = await db.select({ p: tasks.position }).from(tasks).where(eq(tasks.appId, appId));
-  const position = existing.length ? Math.max(...existing.map((t) => t.p)) + 1 : 0;
-  await db.insert(tasks).values({ appId, userId: user.id, title: clean, position });
+  const day = today();
+  const [existing, [row]] = await Promise.all([
+    db
+      .select({ habitId: dayItems.habitId })
+      .from(dayItems)
+      .where(and(eq(dayItems.userId, user.id), eq(dayItems.day, day), eq(dayItems.kind, kind))),
+    db
+      .select({ id: habits.id })
+      .from(habits)
+      .where(and(eq(habits.userId, user.id), sql`lower(${habits.name}) = lower(${clean})`))
+      .limit(1),
+  ]);
+  if (existing.length >= MAX_ITEMS) return;
+  if (row && existing.some((e) => e.habitId === row.id)) return; // already on this list
+  await db.insert(dayItems).values({ userId: user.id, day, kind, habitId: row?.id ?? null, name: clean });
   refresh();
 }
 
-export async function toggleTask(taskId: string, done: boolean) {
-  const user = await requireUser();
-  await db.update(tasks).set({ done }).where(and(eq(tasks.id, taskId), eq(tasks.userId, user.id)));
+// Only for a task just for today. A linked row is ticked with markToday.
+export async function checkItem(itemId: string, done: boolean) {
+  const item = id(itemId);
+  const day = today();
+  const [user, [row], priorities] = await Promise.all([
+    requireUser(),
+    db.select().from(dayItems).where(eq(dayItems.id, item)),
+    db
+      .select({ id: habits.id, name: habits.name, priority: habits.priority, status: marks.status })
+      .from(habits)
+      .leftJoin(marks, and(eq(marks.habitId, habits.id), eq(marks.day, day)))
+      .where(and(sql`${habits.userId} = (select d.user_id from day_items d where d.id = ${item}::uuid)`, isNotNull(habits.priority))),
+  ]);
+  if (!row || row.userId !== user.id || row.habitId) throw new Error("Not found");
+  if (row.day !== day) throw new Error("Only today can change");
+  if (done) mustBeFree(blocker(prioritiesOf(priorities), null));
+  await db.update(dayItems).set({ done: done === true }).where(eq(dayItems.id, row.id));
   refresh();
 }
 
-export async function deleteTask(taskId: string) {
+export async function removeItem(itemId: string) {
   const user = await requireUser();
-  await db.delete(tasks).where(and(eq(tasks.id, taskId), eq(tasks.userId, user.id)));
+  await db.delete(dayItems).where(and(eq(dayItems.id, id(itemId)), eq(dayItems.userId, user.id)));
   refresh();
 }
 
-export async function reorderTasks(appId: string, orderedIds: string[]) {
+// ---- This week ----
+
+export async function addGoal(name: string) {
   const user = await requireUser();
-  await ownApp(user.id, appId);
-  const mine = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.appId, appId), eq(tasks.userId, user.id))).orderBy(asc(tasks.position));
-  const valid = new Set(mine.map((t) => t.id));
-  await Promise.all(
-    orderedIds.filter((id) => valid.has(id)).map((id, position) =>
-      db.update(tasks).set({ position }).where(and(eq(tasks.id, id), eq(tasks.userId, user.id))),
-    ),
-  );
+  const clean = cleanName(name);
+  if (!clean) return;
+  const week = mondayOf(today());
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(weekGoals)
+    .where(and(eq(weekGoals.userId, user.id), eq(weekGoals.weekStart, week)));
+  if (n >= MAX_ITEMS) return;
+  await db.insert(weekGoals).values({ userId: user.id, weekStart: week, name: clean });
+  refresh();
+}
+
+export async function checkGoal(goalId: string, done: boolean) {
+  const user = await requireUser();
+  await db
+    .update(weekGoals)
+    .set({ done: done === true })
+    .where(and(eq(weekGoals.id, id(goalId)), eq(weekGoals.userId, user.id), eq(weekGoals.weekStart, mondayOf(today()))));
+  refresh();
+}
+
+export async function removeGoal(goalId: string) {
+  const user = await requireUser();
+  await db.delete(weekGoals).where(and(eq(weekGoals.id, id(goalId)), eq(weekGoals.userId, user.id)));
+  refresh();
+}
+
+// ---- Important dates ----
+
+export async function addDate(name: string, day: string, yearly: boolean) {
+  const user = await requireUser();
+  const clean = cleanName(name);
+  if (!clean || !isDay(day)) return;
+  await db.insert(importantDates).values({ userId: user.id, name: clean, day, yearly: yearly === true });
+  refresh();
+}
+
+export async function removeDate(dateId: string) {
+  const user = await requireUser();
+  await db.delete(importantDates).where(and(eq(importantDates.id, id(dateId)), eq(importantDates.userId, user.id)));
   refresh();
 }

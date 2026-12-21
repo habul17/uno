@@ -11,8 +11,13 @@ function isAllowed(email: string) {
   return !!allowed && email.toLowerCase() === allowed;
 }
 
+// A test account with a password, only while running on this computer (npm run dev), never on the live site.
+// Nobody can sign up with a password: the test account is made by `npm run seed:test`.
+export const testLoginEmail = process.env.NODE_ENV !== "production" ? process.env.TEST_LOGIN_EMAIL?.trim().toLowerCase() : undefined;
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
+  emailAndPassword: { enabled: !!testLoginEmail, disableSignUp: true },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,

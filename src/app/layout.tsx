@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Uno",
-  description: "One app per week.",
+  description: "One day at a time.",
   appleWebApp: { capable: true, title: "Uno", statusBarStyle: "black-translucent" },
 };
 
