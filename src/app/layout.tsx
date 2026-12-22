@@ -17,7 +17,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {/* What the phone needs to install Uno as an app. Not app/manifest.ts: Next's own link leaves
+            out the cookies, so the site's login wall turns the request away and nothing installs. */}
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+        {children}
+      </body>
     </html>
   );
 }
