@@ -4,7 +4,7 @@ import { AnimatePresence, m } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { addItem, checkItem, checkStep, markToday, removeItem, reorderHabits, skipRest, skipToday } from "@/app/actions";
-import { saving } from "@/lib/saving";
+import { refreshIfReachable, saving } from "@/lib/saving";
 import { describe } from "@/lib/cells";
 import { burst, buzz, claim, preloadConfetti, trackPresses, unclaim } from "@/lib/celebrate";
 import { momentKey, momentsOf, type Moment } from "@/lib/moments";
@@ -99,7 +99,7 @@ export function Board({
   // A phone can keep the app open past midnight: load the new day when it starts.
   useEffect(() => {
     const check = () => {
-      if (document.visibilityState === "visible" && dayIn(tz) !== today) router.refresh();
+      if (document.visibilityState === "visible" && dayIn(tz) !== today) void refreshIfReachable(() => router.refresh());
     };
     document.addEventListener("visibilitychange", check);
     const timer = setInterval(check, 60_000);
@@ -142,7 +142,7 @@ export function Board({
       } catch {
         onFail?.();
         setToast(failed);
-        router.refresh();
+        void refreshIfReachable(() => router.refresh());
       }
     });
   }
@@ -276,11 +276,12 @@ export function Board({
     return [...items, ...state.added.filter((i) => !saved.has(i.id))].filter((i) => i.kind === kind && !state.gone[i.id]);
   }
 
-  function addTo(kind: "must" | "dont", text: string) {
+  // onFail: the add popup says it didn't save, so there's no message at the top as well.
+  function addTo(kind: "must" | "dont", text: string, onFail: () => void) {
     const row = rows.find((r) => r.name.toLowerCase() === text.trim().toLowerCase());
     if (row && list(kind).some((i) => i.habitId === row.id)) return setToast("It's on the list already.");
     const temp: BoardItem = { id: crypto.randomUUID(), kind, habitId: row?.id ?? null, name: text, done: false };
-    run({ added: [temp] }, () => addItem(kind, text, temp.id));
+    run({ added: [temp] }, () => addItem(kind, text, temp.id), "", onFail);
   }
 
   function rowLabel(r: BoardRow) {
@@ -376,13 +377,13 @@ export function Board({
               </Appear>
             )}
           </AnimatePresence>
-          <Part title="Musts" count={musts.length} placeholder="A task, or a habit's name" listId="habit-names" onAdd={(t) => addTo("must", t)}>
+          <Part title="Musts" count={musts.length} placeholder="A task, or a habit's name" listId="habit-names" onAdd={(t, onFail) => addTo("must", t, onFail)}>
             {/* Always there (empty, it takes no room), so the first item slides in too. */}
             <ul className="rows">
               <AnimatePresence initial={false}>{musts.map(itemRow)}</AnimatePresence>
             </ul>
           </Part>
-          <Part title="Don'ts" count={donts.length} placeholder="Like no sugar, or a habit's name" listId="habit-names" onAdd={(t) => addTo("dont", t)}>
+          <Part title="Don'ts" count={donts.length} placeholder="Like no sugar, or a habit's name" listId="habit-names" onAdd={(t, onFail) => addTo("dont", t, onFail)}>
             <ul className="rows">
               <AnimatePresence initial={false}>{donts.map(itemRow)}</AnimatePresence>
             </ul>

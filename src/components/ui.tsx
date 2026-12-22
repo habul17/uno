@@ -1,7 +1,8 @@
 "use client";
 
-import { m, useIsPresent, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { calm } from "@/lib/calm";
 import { hue } from "@/lib/palette";
 import { saving } from "@/lib/saving";
@@ -83,6 +84,7 @@ const POP: Keyframe[] = [
   { transform: "scale(1)" },
 ];
 const FADE: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
+const JUMP: Keyframe[] = [{ transform: "scale(1.3)", color: "#fff" }, { transform: "scale(1)" }];
 
 // Popups and list rows ease out quickly: everything stays under a quarter second.
 const EASE = [0.2, 0.8, 0.3, 1] as const;
@@ -235,9 +237,9 @@ export function useHold() {
   });
 }
 
-// A part of a page: its heading, with + on the same line when more can be added. While adding,
-// + turns into "Done". The box never closes by itself: closing it would move everything below
-// it, and a tap there would land in the wrong place.
+// A part of a page: its heading, with + on the same line when more can be added. + opens a popup
+// that adds one name after another. It never closes by itself, not even when the list is full:
+// only the phone's Back or Done closes it, so a tap that slips outside can't.
 export function Part({
   title,
   count,
@@ -252,32 +254,81 @@ export function Part({
   max?: number;
   placeholder: string;
   listId?: string;
-  onAdd: (text: string) => void;
+  onAdd: (text: string, onFail: () => void) => void;
   children?: ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
+  const [text, setText] = useState(""); // kept here, so closing the popup doesn't lose a half-typed name
+  const [lost, setLost] = useState(""); // a name that didn't save
   const room = count < max;
-  if (adding && !room) setAdding(false); // the list is full: the box goes
+
+  // The box clears at once for the next name. If this one doesn't save, the popup says so (and
+  // comes back if it was closed), with the name in the box again unless something else is there.
+  function add(name: string) {
+    setText("");
+    setLost("");
+    onAdd(name, () => {
+      setLost(name);
+      setText((now) => now || name);
+      setAdding(true);
+    });
+  }
+
+  function close() {
+    setAdding(false);
+    setLost(""); // said once: the name is still in the box for next time
+  }
+
   return (
     <section className="part" aria-label={title}>
       <div className="ph">
         <h2>{title}</h2>
-        {room &&
-          (adding ? (
-            <button type="button" className="lnk" onClick={() => setAdding(false)}>
-              Done
-            </button>
-          ) : (
-            <button type="button" className="ic" aria-label={`Add to ${title}`} onClick={() => setAdding(true)}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-          ))}
+        {room && (
+          <button type="button" className="ic" aria-label={`Add to ${title}`} onClick={() => setAdding(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        )}
       </div>
       {children}
-      {adding && room && <AddInput placeholder={placeholder} listId={listId} onAdd={onAdd} onClose={() => setAdding(false)} />}
+      <AnimatePresence>
+        {adding && (
+          <Sheet key="add" label={`Add to ${title}`} typeFirst stays onClose={close}>
+            <div className="ph">
+              <h2>{title}</h2>
+              <Count n={count} max={max} />
+            </div>
+            {room && <AddInput placeholder={placeholder} listId={listId} value={text} onChange={setText} onAdd={add} autoFocus={false} />}
+            {lost && (
+              <p className="warn" role="status">
+                Didn&apos;t save &ldquo;{lost}&rdquo;. Add it again.
+              </p>
+            )}
+            <button type="button" className="lnk" onClick={close}>
+              Done
+            </button>
+          </Sheet>
+        )}
+      </AnimatePresence>
     </section>
+  );
+}
+
+// "1 of 3" in the add popup. The page behind it is blurred, so this is what shows a name landed:
+// it gives a small jump when it changes (never on the first draw).
+function Count({ n, max }: { n: number; max: number }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const was = useRef(n);
+  useLayoutEffect(() => {
+    if (was.current === n) return;
+    was.current = n;
+    if (!calm()) box.current?.animate(JUMP, { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" });
+  }, [n]);
+  return (
+    <span ref={box} className="mu" role="status">
+      {n} of {max}
+    </span>
   );
 }
 
@@ -290,23 +341,28 @@ export function PartHead({ title }: { title: string }) {
   );
 }
 
-// A box that adds on Enter and stays open for the next one. Esc closes it.
+// A box that adds on Enter and stays for the next one. value and onChange: only when the text has
+// to outlive the box.
 export function AddInput({
   placeholder,
   listId,
   onAdd,
-  onClose,
+  value: given,
+  onChange,
   autoFocus = true,
   label,
 }: {
   placeholder: string;
   listId?: string;
   onAdd: (text: string) => void;
-  onClose?: () => void;
+  value?: string;
+  onChange?: (text: string) => void;
   autoFocus?: boolean;
   label?: string;
 }) {
-  const [value, setValue] = useState("");
+  const [own, setOwn] = useState("");
+  const value = given ?? own;
+  const setValue = onChange ?? setOwn;
   return (
     <form
       className="inline addrow"
@@ -322,17 +378,15 @@ export function AddInput({
         autoFocus={autoFocus}
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose?.();
-        }}
         placeholder={placeholder}
         aria-label={label ?? placeholder}
         maxLength={80}
-        enterKeyHint="done"
+        enterKeyHint="send"
         list={listId}
         autoComplete="off"
       />
-      <button className="btn" type="submit">
+      {/* A tap here doesn't take the cursor out of the box, so the phone's keyboard stays up. */}
+      <button className="btn" type="submit" onMouseDown={(e) => e.preventDefault()}>
         Add
       </button>
     </form>
@@ -385,19 +439,23 @@ export function Row({
   );
 }
 
-// A popup in the middle of the screen, over a blurred page. Esc or a tap outside closes it.
+// A popup in the middle of the screen, over a blurred page. The phone's Back (Esc on a computer)
+// or a tap outside closes it.
 // typeFirst: the first box gets the cursor, so the keyboard is up at once (for a panel that asks for text).
+// stays: a tap outside does nothing at all: the popup, the cursor and the keyboard stay.
 export function Sheet({
   label,
   onClose,
   color,
   typeFirst = false,
+  stays = false,
   children,
 }: {
   label: string;
   onClose: () => void;
   color?: string;
   typeFirst?: boolean;
+  stays?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -414,15 +472,25 @@ export function Sheet({
     // Otherwise the panel itself, not its first button: a stray Enter mustn't pick an option (like spending a token).
     const box = typeAtOnce.current ? ref.current?.querySelector("input") : null;
     (box ?? ref.current)?.focus();
+    return () => before?.focus?.();
+  }, []);
+
+  // The phone's Back closes the popup instead of leaving the page, or the app once it's installed.
+  // CloseWatcher is the browser's own way to hear Back, and it hears Esc too. Browsers without it
+  // get Esc. Only while the popup is open: one that's fading out must not take the next Back.
+  useEffect(() => {
+    if (!present) return;
+    if (typeof CloseWatcher !== "undefined") {
+      const back = new CloseWatcher();
+      back.onclose = () => close();
+      return () => back.destroy();
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      before?.focus?.();
-    };
-  }, []);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [present]);
 
   // A phone's keyboard covers the bottom of the screen without moving what's fixed there, so a
   // popup you type in centers itself in what's left above it. (Not while the page is pinch-zoomed.)
@@ -442,7 +510,9 @@ export function Sheet({
     };
   }, []);
 
-  return (
+  // Drawn straight into the page's body, not inside <main>: while a page slides in, <main> is what
+  // "fixed" is measured from, so a popup opened just then showed up too high and jumped into place.
+  return createPortal(
     <>
       <m.div
         className="scrim"
@@ -452,9 +522,10 @@ export function Sheet({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={QUICK}
+        onMouseDown={stays ? (e) => e.preventDefault() : undefined}
         onClick={() => {
           // The finger lifting after a press-and-hold lands here: that isn't a tap outside.
-          if (performance.now() - openedAt.current > 500) onClose();
+          if (!stays && performance.now() - openedAt.current > 500) onClose();
         }}
       />
       <m.div
@@ -473,7 +544,8 @@ export function Sheet({
       >
         {children}
       </m.div>
-    </>
+    </>,
+    document.body,
   );
 }
 

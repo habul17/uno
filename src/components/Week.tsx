@@ -22,14 +22,14 @@ export function Week({ goals }: { goals: Goal[] }) {
     (s, c) => ({ done: { ...s.done, ...c.done }, gone: { ...s.gone, ...c.gone }, added: [...s.added, ...(c.added ?? [])] }),
   );
 
-  function run(update: Partial<State>, action: () => Promise<unknown>) {
+  function run(update: Partial<State>, action: () => Promise<unknown>, onFail = () => setFailed(true)) {
     setFailed(false);
     start(async () => {
       change(update);
       try {
         await saving(action());
       } catch {
-        setFailed(true);
+        onFail();
       }
     });
   }
@@ -43,9 +43,9 @@ export function Week({ goals }: { goals: Goal[] }) {
       title="This week"
       count={list.length}
       placeholder="Like finish the Uno redo"
-      onAdd={(text) => {
+      onAdd={(text, onFail) => {
         const id = crypto.randomUUID();
-        run({ added: [{ id, name: text, done: false }] }, () => addGoal(text, id));
+        run({ added: [{ id, name: text, done: false }] }, () => addGoal(text, id), onFail);
       }}
     >
       {/* Always there (empty, it takes no room), so the first goal slides in too. */}

@@ -29,3 +29,15 @@ export function whenSaved(cap = 4000): Promise<void> {
     waiting.add(done);
   });
 }
+
+// Asks for fresh data, but only when the site answers. Without a connection, Next's refresh gives up
+// and loads the page again from scratch, which swaps the whole app for the browser's "No internet"
+// page. So this first asks for something tiny, and does nothing if that fails.
+export async function refreshIfReachable(refresh: () => void) {
+  try {
+    await fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store" });
+  } catch {
+    return;
+  }
+  refresh();
+}
