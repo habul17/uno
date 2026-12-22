@@ -3,10 +3,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { habitDays, habits, routineSteps } from "@/db/schema";
 import { DeleteRow } from "@/components/DeleteRow";
-import { ColorEdit, DaysEdit } from "@/components/HabitEdits";
-import { PriorityPicker } from "@/components/PriorityPicker";
+import { ColorEdit, DaysEdit, PriorityEdit, StepsEdit } from "@/components/HabitEdits";
 import { RowName } from "@/components/RowName";
-import { StepsEditor } from "@/components/StepsEditor";
 import { TopBar } from "@/components/TopBar";
 import { daysOn } from "@/lib/days";
 import { colorIndex, habitColor, hue } from "@/lib/palette";
@@ -53,8 +51,14 @@ export default async function EditHabitPage({ params }: { params: Promise<{ id: 
           <h2>Color</h2>
           <ColorEdit id={habit.id} value={colorIndex(habit.color, habit.position)} />
         </section>
-        <PriorityPicker id={habit.id} value={habit.priority} taken={taken} />
-        <StepsEditor habitId={habit.id} steps={steps} />
+        <section className="col" style={{ gap: 8 }} aria-label="Priority">
+          <h2>Priority</h2>
+          <PriorityEdit id={habit.id} value={habit.priority} taken={taken} />
+        </section>
+        <section className="col" style={{ gap: 8 }} aria-label="Steps">
+          <h2>Steps</h2>
+          <StepsEdit id={habit.id} steps={steps} />
+        </section>
         <DeleteRow id={habit.id} name={habit.name} />
       </div>
     </>

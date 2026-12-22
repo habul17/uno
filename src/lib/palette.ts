@@ -30,9 +30,12 @@ export const COLOR_NAMES = [
   "light blue", "blue", "indigo", "deep purple", "purple", "pink", "brown", "white", "grey", "light grey",
 ];
 
-// A habit that has no color of its own gets one from this list, by its place in the order the
-// habits were added, so habits next to each other differ. The first one is blue, Loop's own
-// color for a new habit. A habit's place never changes, so neither does its color.
+// A new habit is white until another color is picked for it.
+export const NEW_COLOR = 17;
+
+// A habit saved with no color (from before colors could be picked) gets one from this list, by its
+// place in the order the habits were added, so habits next to each other differ.
+// A habit's place never changes, so neither does its color.
 const PICKED = [11, 7, 2, 14, 9, 0, 4, 15, 8, 12, 6, 1];
 
 export function colorIndex(color: number | null, position: number): number {

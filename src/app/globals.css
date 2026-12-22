@@ -71,6 +71,8 @@ input::placeholder,textarea::placeholder{color:#757575}
 .sw.big[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--tx)}
 .lock{color:#757575}
 .warn{color:var(--tx)}
+/* A message that stays right under the top bar while the page scrolls. */
+.under-bar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:3;padding:8px 16px;background:var(--bg)}
 
 /* Habits, like Loop's list: one 48px row per habit, with space between rows. The name stays put
    on the left. The days take as many whole 48px columns as fit, and the name gets the rest (at
@@ -124,7 +126,12 @@ tr.lift>th,tr.lift>td{background:var(--raised)}
 .lr:disabled{opacity:.5;cursor:default}
 .lr .clamp{flex:1;min-width:0;padding:4px 0}
 .hab .clamp{color:var(--hc)}
-.slot{flex:none;width:31px} /* where a habit's ring goes, so names line up */
+/* A row that isn't a habit (a task, a date) has a dot where a habit has its ring, so rows look even
+   and names line up. */
+.slot{display:flex;justify-content:center;flex:none;width:31px}
+.slot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mu)}
+/* On Today, rings start where the headings do. */
+.part .lr{padding-left:5px}
 .lm{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px}
 .val{flex:none;padding:0 13px 0 8px;color:var(--mu);font-size:var(--t14)}
 .addrow{padding:4px 16px 0}
@@ -132,6 +139,7 @@ tr.lift>th,tr.lift>td{background:var(--raised)}
 .parts{display:flex;flex-direction:column;gap:var(--part);padding-top:4px}
 /* Inside a form page or a panel, rows sit at the text's edge. */
 .body .addrow,.sheet .addrow{padding:0}
+.stepbox{scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom))} /* scrolled into view, it clears the tabs */
 .body .rows,.sheet .rows{padding:0}
 .body .slot,.sheet .slot{display:none}
 .body .val{padding-right:0}

@@ -1,6 +1,7 @@
 "use server";
 
-import { and, count, eq, isNotNull, max, or, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, isNotNull, max, ne, or, sql, type SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -19,7 +20,7 @@ import {
 } from "@/db/schema";
 import { addDays, isDay, mondayOf, today } from "@/lib/day";
 import { dayBit, EVERY_DAY, isOnDay, onDays, validDays } from "@/lib/days";
-import { colorIndex, PALETTE } from "@/lib/palette";
+import { colorIndex, NEW_COLOR, PALETTE } from "@/lib/palette";
 import { requireUser } from "@/lib/session";
 import { replay } from "@/lib/streak";
 import { blocker } from "@/lib/today";
@@ -77,6 +78,11 @@ function prioritiesOf(rows: { id: string; name: string; priority: number | null;
 
 function color(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value >= PALETTE.length) throw new Error("Unknown color");
+  return value;
+}
+
+function validPriority(value: unknown) {
+  if (value !== null && value !== 1 && value !== 2 && value !== 3) throw new Error("Priority is 1, 2 or 3");
   return value;
 }
 
@@ -140,20 +146,42 @@ function completeRoutine(habitId: string, userId: string, day: string) {
 
 // ---- Rows ----
 
-// days: the weekdays it's on (lib/days.ts). colorIndex: one of Loop's 20, the one the form showed.
-export async function addHabit(name: string, days: number = EVERY_DAY, colorIndex?: number) {
+// A new habit with everything its form showed, saved in one batch: all of it or nothing, so
+// "Tap Save again" can't leave half a habit behind.
+// days: the weekdays it's on (lib/days.ts). colorIndex: one of Loop's 20. priority: moves here from
+// whichever habit had it, like setPriority. steps: their names, in order; with any, it's a routine.
+export async function addHabit(
+  name: string,
+  days: number = EVERY_DAY,
+  colorIndex: number = NEW_COLOR,
+  priority: number | null = null,
+  steps: string[] = [],
+) {
   const user = await requireUser();
   const clean = cleanName(name);
   if (!clean) return;
   if (!validDays(days)) throw new Error("Pick at least one day");
-  const picked = colorIndex === undefined ? null : color(colorIndex);
+  const picked = color(colorIndex);
+  const place = validPriority(priority);
+  if (!Array.isArray(steps)) throw new Error("Steps are a list of names");
+  const stepNames = steps.map(cleanName).filter(Boolean).slice(0, MAX_STEPS);
   const day = today();
+  const habitId = crypto.randomUUID();
   const [{ top }] = await db.select({ top: max(habits.position) }).from(habits).where(eq(habits.userId, user.id));
-  const [habit] = await db
-    .insert(habits)
-    .values({ userId: user.id, name: clean, position: (top ?? -1) + 1, startDay: day, color: picked })
-    .returning({ id: habits.id });
-  if (days !== EVERY_DAY) await db.insert(habitDays).values({ habitId: habit.id, userId: user.id, fromDay: day, days });
+
+  const rest: BatchItem<"pg">[] = [];
+  if (days !== EVERY_DAY) rest.push(db.insert(habitDays).values({ habitId, userId: user.id, fromDay: day, days }));
+  if (stepNames.length > 0) {
+    rest.push(db.insert(routineSteps).values(stepNames.map((step, i) => ({ habitId, userId: user.id, name: step, position: i }))));
+  }
+  if (place !== null) {
+    const hadIt = and(eq(habits.userId, user.id), eq(habits.priority, place), ne(habits.id, habitId));
+    rest.push(db.update(habits).set({ priority: null }).where(hadIt));
+  }
+  await db.batch([
+    db.insert(habits).values({ id: habitId, userId: user.id, name: clean, position: (top ?? -1) + 1, priority: place, startDay: day, color: picked }),
+    ...rest,
+  ]);
   refresh();
 }
 
@@ -230,7 +258,7 @@ export async function deleteHabit(habitId: string) {
 // 1, 2 or 3 moves here from whichever row had it. null makes it an ordinary row again.
 export async function setPriority(habitId: string, priority: number | null) {
   const user = await requireUser();
-  if (priority !== null && priority !== 1 && priority !== 2 && priority !== 3) throw new Error("Priority is 1, 2 or 3");
+  validPriority(priority);
   const habit = await ownHabit(user.id, habitId);
   if (priority === null) {
     await db.update(habits).set({ priority: null }).where(eq(habits.id, habit.id));
