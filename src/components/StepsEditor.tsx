@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
 import { useOptimistic, useState } from "react";
 import { addStep, removeStep } from "@/app/actions";
 import { AddInput, RemoveSheet, Row, SaveFailed, useSave } from "./ui";
@@ -16,51 +17,58 @@ export function StepsEditor({ habitId, steps }: { habitId: string; steps: Step[]
     added: [...s.added, ...(c.added ?? [])],
     gone: { ...s.gone, ...c.gone },
   }));
-  const list = [...steps, ...state.added].filter((s) => !state.gone[s.id]);
+  // Saved steps, then the ones still on their way (each keeps its id once saved).
+  const saved = new Set(steps.map((s) => s.id));
+  const list = [...steps, ...state.added.filter((s) => !saved.has(s.id))].filter((s) => !state.gone[s.id]);
 
   return (
     <section className="col" style={{ gap: 8 }} aria-label="Steps">
       <h2>Steps</h2>
-      {list.length > 0 && (
-        <ol className="rows">
+      {/* Always there (empty, it takes no room), so the first step slides in too. */}
+      <ol className="rows">
+        <AnimatePresence initial={false}>
           {list.map((s) => (
             <Row
               key={s.id}
               name={s.name}
               label={`Step: ${s.name}. Tap to remove.`}
-              pending={s.id.startsWith("new-")}
+              pending={!saved.has(s.id)}
               onTap={() => setRemoving(s)}
               onHold={() => setRemoving(s)}
             />
           ))}
-        </ol>
-      )}
+        </AnimatePresence>
+      </ol>
       {list.length < 20 && (
         <AddInput
           autoFocus={false}
           placeholder="Add a step"
-          onAdd={(text) =>
+          onAdd={(text) => {
+            const id = crypto.randomUUID();
             save(
-              () => change({ added: [{ id: `new-${crypto.randomUUID()}`, name: text }] }),
-              () => addStep(habitId, text),
-            )
-          }
+              () => change({ added: [{ id, name: text }] }),
+              () => addStep(habitId, text, id),
+            );
+          }}
         />
       )}
       <SaveFailed failed={failed} />
-      {removing && (
-        <RemoveSheet
-          name={removing.name}
-          action="Remove step"
-          onDo={() =>
-            save(
-              () => change({ gone: { [removing.id]: true } }),
-              () => removeStep(removing.id),
-            )
-          }
-          onClose={() => setRemoving(null)}
-        />
-      )}
+      <AnimatePresence>
+        {removing && (
+          <RemoveSheet
+            key="remove"
+            name={removing.name}
+            action="Remove step"
+            onDo={() =>
+              save(
+                () => change({ gone: { [removing.id]: true } }),
+                () => removeStep(removing.id),
+              )
+            }
+            onClose={() => setRemoving(null)}
+          />
+        )}
+      </AnimatePresence>
     </section>
   );
 }

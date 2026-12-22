@@ -63,7 +63,12 @@ export async function loadBoard(userId: string) {
   const days = Array.from({ length: daysFrom(first, day) + 1 }, (_, i) => addDays(day, -i));
 
   const rows: BoardRow[] = ordered.map((h) => {
-    const r = replay(h.startDay, day, byHabit.get(h.id) ?? new Map(), onDays(planBy.get(h.id) ?? []));
+    const marksOf = byHabit.get(h.id) ?? new Map<string, Mark>();
+    const isOn = onDays(planBy.get(h.id) ?? []);
+    const r = replay(h.startDay, day, marksOf, isOn);
+    // The same rules again as if today were ✓, so a tap knows at once whether it reaches a
+    // streak milestone and earns a token (the celebration, lib/moments.ts).
+    const ifDone = replay(h.startDay, day, new Map([...marksOf, [day, "done" as Mark]]), isOn);
     // One letter per column, today first. Days before the habit existed are " " (shown as ✕, like Loop).
     const cells = days.map((d) => (d < h.startDay ? " " : CODE[r.cells[daysFrom(h.startDay, d)] ?? "open"])).join("");
     return {
@@ -76,6 +81,8 @@ export async function loadBoard(userId: string) {
       steps: stepsBy.get(h.id) ?? [],
       canMistake: r.canMistake,
       tokens: r.tokensBefore,
+      streakIfDone: ifDone.streak,
+      tokenIfDone: ifDone.tokens > ifDone.tokensBefore,
     };
   });
 

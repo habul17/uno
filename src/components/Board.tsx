@@ -1,21 +1,26 @@
 "use client";
 
+import { AnimatePresence, m } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { addItem, checkItem, checkStep, markToday, removeItem, reorderHabits, skipRest, skipToday } from "@/app/actions";
 import { saving } from "@/lib/saving";
 import { describe } from "@/lib/cells";
+import { burst, buzz, claim, preloadConfetti, trackPresses, unclaim } from "@/lib/celebrate";
+import { momentKey, momentsOf, type Moment } from "@/lib/moments";
 import { dayIn } from "@/lib/day";
 import { nextScore } from "@/lib/streak";
 import { allChecked, blocker } from "@/lib/today";
 import { Grid, type GridRow } from "./Grid";
-import { Face, Part, PartHead, RemoveSheet, Row, Sheet } from "./ui";
+import { Appear, Face, Part, PartHead, RemoveSheet, Row, Sheet, useSticky } from "./ui";
 
 export type BoardRow = GridRow & {
   score: number; // the strength ring when today started (lib/streak.ts)
   steps: { id: string; name: string }[]; // none: an ordinary habit. Some: a routine.
   canMistake: boolean;
   tokens: number; // held when today started
+  streakIfDone: number; // the streak a ✓ today makes (lib/load.ts), for its celebration
+  tokenIfDone: boolean; // whether that ✓ earns a token
 };
 export type BoardItem = { id: string; kind: "must" | "dont"; habitId: string | null; name: string; done: boolean };
 
@@ -70,6 +75,7 @@ export function Board({
   const [, start] = useTransition();
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState("");
+  const [cheer, setCheer] = useState(""); // a celebration's line: 2 seconds, and a message wins over it
 
   const [state, change] = useOptimistic<State, Change>(
     {
@@ -109,6 +115,17 @@ export function Board({
     return () => clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    if (!cheer) return;
+    const t = setTimeout(() => setCheer(""), 2000);
+    return () => clearTimeout(t);
+  }, [cheer]);
+
+  useEffect(() => {
+    trackPresses();
+    preloadConfetti();
+  }, []);
+
   const byId = new Map(rows.map((r) => [r.id, r]));
   // Do first lists them 1, 2, 3, wherever they sit on the Habits page.
   const priorityRows = rows.filter((r) => r.priority !== null).sort((a, b) => a.priority! - b.priority!);
@@ -117,16 +134,57 @@ export function Board({
   const isChecked = (stepId: string) => state.checks[stepId] === true;
   const done = (r: BoardRow) => r.steps.filter((s) => isChecked(s.id)).length;
 
-  function run(update: Change, action: () => Promise<unknown>, failed = FAILED) {
+  function run(update: Change, action: () => Promise<unknown>, failed = FAILED, onFail?: () => void) {
     start(async () => {
       change(update);
       try {
         await saving(action());
       } catch {
+        onFail?.();
         setToast(failed);
         router.refresh();
       }
     });
+  }
+
+  // A ✓: a tiny buzz, or a celebration when it reaches a moment (lib/moments.ts) for the first
+  // time today. One burst and one line however many it reaches: the biggest. Returns what to
+  // undo if the tap doesn't save, so the moment can still come when it does.
+  // ticked: the habit this ✓ completes (a routine's last step counts), or null for a task.
+  function tick(update: Change, ticked: string | null) {
+    const musts = list("must");
+    const found = momentsOf({
+      rows,
+      musts,
+      ticked,
+      before: state.codes,
+      after: { ...state.codes, ...update.codes },
+      itemsBefore: state.items,
+      itemsAfter: { ...state.items, ...update.items },
+    });
+    const fresh = claim(today, found.map(momentKey));
+    const top = found.find((x) => fresh.includes(momentKey(x)));
+    if (!top) {
+      buzz(12);
+      return () => unclaim(today, fresh);
+    }
+    buzz(40);
+    void burst(colorsFor(top, musts), top.kind === "streak");
+    setCheer(lineFor(top));
+    return () => unclaim(today, fresh);
+  }
+
+  function colorsFor(x: Moment, musts: BoardItem[]) {
+    if (x.kind === "streak") return [byId.get(x.id)?.color ?? "#ffffff"];
+    const from = x.kind === "habits" ? rows.filter((r) => state.codes[r.id] !== "r") : musts.map((i) => (i.habitId ? byId.get(i.habitId) : undefined));
+    const colors = [...new Set(from.map((r) => r?.color ?? "#ffffff"))];
+    return colors.length ? colors : ["#ffffff"];
+  }
+
+  function lineFor(x: Moment) {
+    if (x.kind === "streak") return `🎉 ${byId.get(x.id)?.name ?? ""} · ${x.days} days${x.token ? " · +1 token" : ""}`;
+    if (x.kind === "habits") return "🎉 All done for today";
+    return x.count === 3 ? "🎉 All 3 musts done" : "🎉 All musts done";
   }
 
   // Says what has to come first. Returns true when something does.
@@ -162,7 +220,8 @@ export function Board({
     }
     if (code === "o" || code === "f") {
       if (waits(r.priority)) return;
-      return run({ codes: { [r.id]: "d" } }, () => markToday(r.id, "done"));
+      const update = { codes: { [r.id]: "d" } };
+      return run(update, () => markToday(r.id, "done"), FAILED, tick(update, r.id));
     }
     // ✓: the panel opens even behind a lock, so Undo ✓ is always there; a skip reason checks the lock.
     if (code === "d") {
@@ -195,7 +254,9 @@ export function Board({
     }
     if (waits(r.priority)) return;
     const last = r.steps.every((s) => s.id === stepId || isChecked(s.id));
-    run({ checks: { [stepId]: true }, codes: last && code === "o" ? { [r.id]: "d" } : {} }, () => checkStep(stepId, true));
+    const completes = last && code === "o";
+    const update = { checks: { [stepId]: true }, codes: completes ? { [r.id]: "d" } : {} };
+    run(update, () => checkStep(stepId, true), FAILED, tick(update, completes ? r.id : null));
     if (last) setTimeout(() => setPanel(null), 400); // all done: back to the list
   }
 
@@ -203,19 +264,23 @@ export function Board({
     const row = it.habitId ? byId.get(it.habitId) : undefined;
     if (row) return tapRow(row);
     const now = state.items[it.id] === true;
-    if (!now && waits(null)) return;
-    run({ items: { [it.id]: !now } }, () => checkItem(it.id, !now));
+    if (now) return run({ items: { [it.id]: false } }, () => checkItem(it.id, false));
+    if (waits(null)) return;
+    const update = { items: { [it.id]: true } };
+    run(update, () => checkItem(it.id, true), FAILED, tick(update, null));
   }
 
+  // Saved items, then the ones still on their way (each keeps its id once saved: actions.ts newId).
+  const saved = new Set(items.map((i) => i.id));
   function list(kind: "must" | "dont") {
-    return [...items, ...state.added].filter((i) => i.kind === kind && !state.gone[i.id]);
+    return [...items, ...state.added.filter((i) => !saved.has(i.id))].filter((i) => i.kind === kind && !state.gone[i.id]);
   }
 
   function addTo(kind: "must" | "dont", text: string) {
     const row = rows.find((r) => r.name.toLowerCase() === text.trim().toLowerCase());
     if (row && list(kind).some((i) => i.habitId === row.id)) return setToast("It's on the list already.");
-    const temp: BoardItem = { id: `new-${crypto.randomUUID()}`, kind, habitId: row?.id ?? null, name: text, done: false };
-    run({ added: [temp] }, () => addItem(kind, text));
+    const temp: BoardItem = { id: crypto.randomUUID(), kind, habitId: row?.id ?? null, name: text, done: false };
+    run({ added: [temp] }, () => addItem(kind, text, temp.id));
   }
 
   function rowLabel(r: BoardRow) {
@@ -260,7 +325,7 @@ export function Board({
 
   function itemRow(it: BoardItem) {
     const row = it.habitId ? byId.get(it.habitId) : undefined;
-    const pending = it.id.startsWith("new-");
+    const pending = !saved.has(it.id);
     const askRemove = pending
       ? undefined
       : () => {
@@ -290,6 +355,9 @@ export function Board({
   const listed = new Set([...musts, ...donts].map((i) => i.habitId));
   const firstRows = priorityRows.filter((r) => !listed.has(r.id) && state.codes[r.id] !== "r");
   const firstUp = priorities.some((p) => p.open) && firstRows.length > 0;
+  // Do first stays after the last priority's ✓, with its ✓s, until Today is left or Uno is put
+  // away (ui.tsx useSticky).
+  const [showFirst, firstAway] = useSticky(firstUp);
   const open = panel && panel.kind !== "remove" ? byId.get(panel.id) : undefined;
   const removing = panel?.kind === "remove" ? [...items, ...state.added].find((i) => i.id === panel.itemId) : undefined;
   const othersOpen = panel?.kind === "rest" ? rows.filter((x) => x.id !== panel.id && state.codes[x.id] === "o").length : 0;
@@ -298,17 +366,26 @@ export function Board({
     <>
       {view === "today" && (
         <>
-          {firstUp && (
-            <section className="part" aria-label="Do first">
-              <PartHead title="Do first" />
-              <ul className="rows">{firstRows.map((r) => habitRow(r, r.id))}</ul>
-            </section>
-          )}
+          <AnimatePresence key={firstAway} initial={false}>
+            {showFirst && firstRows.length > 0 && (
+              <Appear key="first" className="part" label="Do first">
+                <PartHead title="Do first" />
+                <ul className="rows">
+                  <AnimatePresence initial={false}>{firstRows.map((r) => habitRow(r, r.id))}</AnimatePresence>
+                </ul>
+              </Appear>
+            )}
+          </AnimatePresence>
           <Part title="Musts" count={musts.length} placeholder="A task, or a habit's name" listId="habit-names" onAdd={(t) => addTo("must", t)}>
-            {musts.length > 0 && <ul className="rows">{musts.map(itemRow)}</ul>}
+            {/* Always there (empty, it takes no room), so the first item slides in too. */}
+            <ul className="rows">
+              <AnimatePresence initial={false}>{musts.map(itemRow)}</AnimatePresence>
+            </ul>
           </Part>
           <Part title="Don'ts" count={donts.length} placeholder="Like no sugar, or a habit's name" listId="habit-names" onAdd={(t) => addTo("dont", t)}>
-            {donts.length > 0 && <ul className="rows">{donts.map(itemRow)}</ul>}
+            <ul className="rows">
+              <AnimatePresence initial={false}>{donts.map(itemRow)}</AnimatePresence>
+            </ul>
           </Part>
           <datalist id="habit-names">
             {rows.map((r) => (
@@ -330,105 +407,123 @@ export function Board({
         />
       )}
 
-      {removing && (
-        <RemoveSheet
-          name={removing.name}
-          action="Remove from list"
-          onDo={() => run({ gone: { [removing.id]: true } }, () => removeItem(removing.id))}
-          onClose={() => setPanel(null)}
-        />
-      )}
+      <AnimatePresence>
+        {removing && (
+          <RemoveSheet
+            key="remove"
+            name={removing.name}
+            action="Remove from list"
+            onDo={() => run({ gone: { [removing.id]: true } }, () => removeItem(removing.id))}
+            onClose={() => setPanel(null)}
+          />
+        )}
 
-      {panel?.kind === "skip" && open && (
-        <Sheet key="skip" label={`Skip ${open.name} today`} onClose={() => setPanel(null)}>
-          <h2>Skip {open.name} today</h2>
-          <button type="button" className="btn wide" onClick={() => skip(open, "mistake")}>
-            My mistake
-            <span className="mu">
-              {open.canMistake
-                ? `uses 1 of ${open.tokens} token${open.tokens === 1 ? "" : "s"}`
-                : open.tokens === 0
-                  ? "no token left: marks ✗"
-                  : "2 days in a row: marks ✗"}
-            </span>
-          </button>
-          <button type="button" className="btn wide" onClick={() => skip(open, "sick")}>
-            Sick
-          </button>
-          <button type="button" className="btn wide" onClick={() => skip(open, "travel")}>
-            Travel
-          </button>
-          <div className="links">
-            {/* A ✓ tapped by accident goes back to ✕ here, without a skip in between. */}
-            {open.steps.length === 0 && state.codes[open.id] === "d" && (
+        {panel?.kind === "skip" && open && (
+          <Sheet key="skip" label={`Skip ${open.name} today`} onClose={() => setPanel(null)}>
+            <h2>Skip {open.name} today</h2>
+            <button type="button" className="btn wide" onClick={() => skip(open, "mistake")}>
+              My mistake
+              <span className="mu">
+                {open.canMistake
+                  ? `uses 1 of ${open.tokens} token${open.tokens === 1 ? "" : "s"}`
+                  : open.tokens === 0
+                    ? "no token left: marks ✗"
+                    : "2 days in a row: marks ✗"}
+              </span>
+            </button>
+            <button type="button" className="btn wide" onClick={() => skip(open, "sick")}>
+              Sick
+            </button>
+            <button type="button" className="btn wide" onClick={() => skip(open, "travel")}>
+              Travel
+            </button>
+            <div className="links">
+              {/* A ✓ tapped by accident goes back to ✕ here, without a skip in between. */}
+              {open.steps.length === 0 && state.codes[open.id] === "d" && (
+                <button
+                  type="button"
+                  className="lnk"
+                  onClick={() => {
+                    run({ codes: { [open.id]: "o" } }, () => markToday(open.id, null));
+                    setPanel(null);
+                  }}
+                >
+                  Undo ✓
+                </button>
+              )}
+              <button type="button" className="lnk" onClick={() => setPanel(null)}>
+                Cancel
+              </button>
+            </div>
+          </Sheet>
+        )}
+
+        {panel?.kind === "rest" && (
+          <Sheet key="rest" label="Skip the rest of today" onClose={() => setPanel(null)}>
+            <h2>Skipped: {panel.reason === "sick" ? "sick" : "travel"}</h2>
+            <button type="button" className="btn pri wide" onClick={() => skipOthers(panel.reason)}>
+              Skip the other {othersOpen} open {othersOpen === 1 ? "habit" : "habits"} too
+            </button>
+            <button type="button" className="lnk" onClick={() => setPanel(null)}>
+              No, just this one
+            </button>
+          </Sheet>
+        )}
+
+        {panel?.kind === "steps" && open && (
+          <Sheet key={`steps-${open.id}`} label={open.name} color={open.color} onClose={() => setPanel(null)}>
+            <div className="ph">
+              <h2>{open.name}</h2>
+              <span className="mu">
+                {done(open)} of {open.steps.length}
+              </span>
+            </div>
+            <ul className="rows">
+              <AnimatePresence initial={false}>
+                {open.steps.map((s) => (
+                  <Row
+                    key={s.id}
+                    mark={<Face code={isChecked(s.id) ? "d" : "o"} />}
+                    name={s.name}
+                    label={`${s.name}: ${isChecked(s.id) ? "done" : "not yet"}`}
+                    onTap={() => toggleStep(open, s.id)}
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+            <div className="links">
               <button
                 type="button"
                 className="lnk"
                 onClick={() => {
-                  run({ codes: { [open.id]: "o" } }, () => markToday(open.id, null));
-                  setPanel(null);
+                  if (!waits(open.priority)) setPanel({ kind: "skip", id: open.id });
                 }}
               >
-                Undo ✓
+                Skip today
               </button>
-            )}
-            <button type="button" className="lnk" onClick={() => setPanel(null)}>
-              Cancel
-            </button>
-          </div>
-        </Sheet>
-      )}
-
-      {panel?.kind === "rest" && (
-        <Sheet key="rest" label="Skip the rest of today" onClose={() => setPanel(null)}>
-          <h2>Skipped: {panel.reason === "sick" ? "sick" : "travel"}</h2>
-          <button type="button" className="btn pri wide" onClick={() => skipOthers(panel.reason)}>
-            Skip the other {othersOpen} open {othersOpen === 1 ? "habit" : "habits"} too
-          </button>
-          <button type="button" className="lnk" onClick={() => setPanel(null)}>
-            No, just this one
-          </button>
-        </Sheet>
-      )}
-
-      {panel?.kind === "steps" && open && (
-        <Sheet key={`steps-${open.id}`} label={open.name} color={open.color} onClose={() => setPanel(null)}>
-          <div className="ph">
-            <h2>{open.name}</h2>
-            <span className="mu">
-              {done(open)} of {open.steps.length}
-            </span>
-          </div>
-          <ul className="rows">
-            {open.steps.map((s) => (
-              <Row
-                key={s.id}
-                mark={<Face code={isChecked(s.id) ? "d" : "o"} />}
-                name={s.name}
-                label={`${s.name}: ${isChecked(s.id) ? "done" : "not yet"}`}
-                onTap={() => toggleStep(open, s.id)}
-              />
-            ))}
-          </ul>
-          <div className="links">
-            <button
-              type="button"
-              className="lnk"
-              onClick={() => {
-                if (!waits(open.priority)) setPanel({ kind: "skip", id: open.id });
-              }}
-            >
-              Skip today
-            </button>
-            <button type="button" className="lnk" onClick={() => setPanel(null)}>
-              Close
-            </button>
-          </div>
-        </Sheet>
-      )}
+              <button type="button" className="lnk" onClick={() => setPanel(null)}>
+                Close
+              </button>
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
 
       <div role="status" aria-live="polite" className="toastbox">
-        {toast && <p className="toast">{toast}</p>}
+        <AnimatePresence mode="popLayout">
+          {(toast || cheer) && (
+            <m.p
+              key={toast || cheer}
+              className="toast"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+            >
+              {toast || cheer}
+            </m.p>
+          )}
+        </AnimatePresence>
       </div>
     </>
   );

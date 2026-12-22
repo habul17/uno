@@ -39,6 +39,15 @@ function id(value: unknown): string {
   return value;
 }
 
+// A new item's id comes from the phone, so the row it shows while saving is the same row once
+// saved (otherwise its slide-in plays twice). Only a well-formed UUID is accepted; one that's
+// already taken makes the insert fail, and the phone says it didn't save.
+const NEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function newId(value: unknown): string {
+  if (typeof value !== "string" || !NEW_ID.test(value)) throw new Error("Bad id");
+  return value;
+}
+
 function cleanName(name: unknown) {
   return typeof name === "string" ? name.trim().slice(0, 80) : "";
 }
@@ -319,8 +328,9 @@ export async function checkStep(stepId: string, checked: boolean) {
 }
 
 // A new step doesn't take away a ✓ the routine already has today.
-export async function addStep(habitId: string, name: string) {
+export async function addStep(habitId: string, name: string, stepId: string) {
   const user = await requireUser();
+  const fresh = newId(stepId);
   const habit = await ownHabit(user.id, habitId);
   const clean = cleanName(name);
   if (!clean) return;
@@ -329,7 +339,7 @@ export async function addStep(habitId: string, name: string) {
     .from(routineSteps)
     .where(eq(routineSteps.habitId, habit.id));
   if (n >= MAX_STEPS) return;
-  await db.insert(routineSteps).values({ habitId: habit.id, userId: user.id, name: clean, position: (top ?? -1) + 1 });
+  await db.insert(routineSteps).values({ id: fresh, habitId: habit.id, userId: user.id, name: clean, position: (top ?? -1) + 1 });
   refresh();
 }
 
@@ -348,8 +358,9 @@ export async function removeStep(stepId: string) {
 
 // Text that matches a row's name links that row: its tick shows in both places.
 // Anything else is a task just for today.
-export async function addItem(kind: ItemKind, text: string) {
+export async function addItem(kind: ItemKind, text: string, itemId: string) {
   const user = await requireUser();
+  const fresh = newId(itemId);
   if (!ITEM_KINDS.includes(kind)) throw new Error("Unknown list");
   const clean = cleanName(text);
   if (!clean) return;
@@ -367,7 +378,7 @@ export async function addItem(kind: ItemKind, text: string) {
   ]);
   if (existing.length >= MAX_ITEMS) return;
   if (row && existing.some((e) => e.habitId === row.id)) return; // already on this list
-  await db.insert(dayItems).values({ userId: user.id, day, kind, habitId: row?.id ?? null, name: clean });
+  await db.insert(dayItems).values({ id: fresh, userId: user.id, day, kind, habitId: row?.id ?? null, name: clean });
   refresh();
 }
 
@@ -399,8 +410,9 @@ export async function removeItem(itemId: string) {
 
 // ---- This week ----
 
-export async function addGoal(name: string) {
+export async function addGoal(name: string, goalId: string) {
   const user = await requireUser();
+  const fresh = newId(goalId);
   const clean = cleanName(name);
   if (!clean) return;
   const week = mondayOf(today());
@@ -409,7 +421,7 @@ export async function addGoal(name: string) {
     .from(weekGoals)
     .where(and(eq(weekGoals.userId, user.id), eq(weekGoals.weekStart, week)));
   if (n >= MAX_ITEMS) return;
-  await db.insert(weekGoals).values({ userId: user.id, weekStart: week, name: clean });
+  await db.insert(weekGoals).values({ id: fresh, userId: user.id, weekStart: week, name: clean });
   refresh();
 }
 
@@ -430,11 +442,12 @@ export async function removeGoal(goalId: string) {
 
 // ---- Important dates ----
 
-export async function addDate(name: string, day: string, yearly: boolean) {
+export async function addDate(name: string, day: string, yearly: boolean, dateId: string) {
   const user = await requireUser();
+  const fresh = newId(dateId);
   const clean = cleanName(name);
   if (!clean || !isDay(day)) return;
-  await db.insert(importantDates).values({ userId: user.id, name: clean, day, yearly: yearly === true });
+  await db.insert(importantDates).values({ id: fresh, userId: user.id, name: clean, day, yearly: yearly === true });
   refresh();
 }
 

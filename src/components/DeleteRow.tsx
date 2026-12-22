@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
 import { useState, useTransition } from "react";
 import { deleteHabit } from "@/app/actions";
 import { saving } from "@/lib/saving";
@@ -14,7 +15,11 @@ export function DeleteRow({ id, name }: { id: string; name: string }) {
       <button type="button" className="lnk" disabled={pending} onClick={() => setAsking(true)}>
         Delete habit
       </button>
-      {asking && <RemoveSheet name={name} action="Delete it and all its days" onDo={() => start(() => saving(deleteHabit(id)))} onClose={() => setAsking(false)} />}
+      <AnimatePresence>
+        {asking && (
+          <RemoveSheet key="delete" name={name} action="Delete it and all its days" onDo={() => start(() => saving(deleteHabit(id)))} onClose={() => setAsking(false)} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

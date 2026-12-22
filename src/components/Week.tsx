@@ -1,7 +1,9 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
 import { useOptimistic, useState, useTransition } from "react";
 import { addGoal, checkGoal, removeGoal } from "@/app/actions";
+import { buzz } from "@/lib/celebrate";
 import { saving } from "@/lib/saving";
 import { Face, Part, RemoveSheet, Row } from "./ui";
 
@@ -32,20 +34,26 @@ export function Week({ goals }: { goals: Goal[] }) {
     });
   }
 
-  const list = [...goals, ...state.added].filter((g) => !state.gone[g.id]);
+  // Saved goals, then the ones still on their way (each keeps its id once saved).
+  const saved = new Set(goals.map((g) => g.id));
+  const list = [...goals, ...state.added.filter((g) => !saved.has(g.id))].filter((g) => !state.gone[g.id]);
 
   return (
     <Part
       title="This week"
       count={list.length}
       placeholder="Like finish the Uno redo"
-      onAdd={(text) => run({ added: [{ id: `new-${crypto.randomUUID()}`, name: text, done: false }] }, () => addGoal(text))}
+      onAdd={(text) => {
+        const id = crypto.randomUUID();
+        run({ added: [{ id, name: text, done: false }] }, () => addGoal(text, id));
+      }}
     >
-      {list.length > 0 && (
-        <ul className="rows">
+      {/* Always there (empty, it takes no room), so the first goal slides in too. */}
+      <ul className="rows">
+        <AnimatePresence initial={false}>
           {list.map((g) => {
             const on = state.done[g.id] ?? g.done;
-            const pending = g.id.startsWith("new-");
+            const pending = !saved.has(g.id);
             return (
               <Row
                 key={g.id}
@@ -53,26 +61,32 @@ export function Week({ goals }: { goals: Goal[] }) {
                 name={g.name}
                 label={`${g.name}: ${on ? "done" : "not yet"}`}
                 pending={pending}
-                onTap={() => run({ done: { [g.id]: !on } }, () => checkGoal(g.id, !on))}
+                onTap={() => {
+                  if (!on) buzz(12);
+                  run({ done: { [g.id]: !on } }, () => checkGoal(g.id, !on));
+                }}
                 onHold={pending ? undefined : () => setRemoving(g)}
               />
             );
           })}
-        </ul>
-      )}
+        </AnimatePresence>
+      </ul>
       {failed && (
         <p className="warn addrow" role="status">
           Didn&apos;t save. Tap again.
         </p>
       )}
-      {removing && (
-        <RemoveSheet
-          name={removing.name}
-          action="Remove from list"
-          onDo={() => run({ gone: { [removing.id]: true } }, () => removeGoal(removing.id))}
-          onClose={() => setRemoving(null)}
-        />
-      )}
+      <AnimatePresence>
+        {removing && (
+          <RemoveSheet
+            key="remove"
+            name={removing.name}
+            action="Remove from list"
+            onDo={() => run({ gone: { [removing.id]: true } }, () => removeGoal(removing.id))}
+            onClose={() => setRemoving(null)}
+          />
+        )}
+      </AnimatePresence>
     </Part>
   );
 }

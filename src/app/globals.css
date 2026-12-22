@@ -13,6 +13,8 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
+/* A page slides in 24px from the side (Motion.tsx): no sideways scroll while it does. */
+body{overflow-x:clip}
 body{font:var(--t14)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--tx);background:var(--bg);scrollbar-color:var(--ln) var(--bg);-webkit-font-smoothing:antialiased}
 h1{margin:0;font-size:var(--t20);line-height:1.2;font-weight:500}
 /* One heading style for every part of every page. */
@@ -141,15 +143,16 @@ tr.lift>th,tr.lift>td{background:var(--raised)}
 /* ⋮ on Today: a small menu at the top right, above everything else. */
 .menu{inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--tx)}
 .menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--raised);box-shadow:0 4px 16px rgba(0,0,0,.6)}
+/* The ⋮ menu grows in from its corner, like the popups (the reduced-motion rule below stops it). */
+.menu:popover-open .menu-box{transform-origin:top right;animation:menu-in .15s cubic-bezier(.2,.8,.3,1)}
+@keyframes menu-in{from{opacity:0;transform:scale(.96)}}
 .mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:var(--t16);text-align:left}
 @media (hover:hover){.mi:hover{background:var(--hov)}}
 
 /* A popup: a little lighter than the page, which is dimmed and blurred behind it. */
-.scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .12s ease-out}
+.scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 /* A popup sits in the middle of what you can see: above a phone's keyboard while you type (--kb). */
-.sheet{position:fixed;inset:0 0 var(--kb,0px) 0;z-index:11;width:min(calc(100% - 32px),420px);height:fit-content;max-height:calc(100% - var(--kb,0px) - 32px);margin:auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px 12px;background:var(--raised);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5);animation:fade .12s ease-out}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.scrim,.sheet{animation:none}}
+.sheet{position:fixed;inset:0 0 var(--kb,0px) 0;z-index:11;width:min(calc(100% - 32px),420px);height:fit-content;max-height:calc(100% - var(--kb,0px) - 32px);margin:auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px 12px;background:var(--raised);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
 .sheet h2{color:var(--tx)}
 .sheet .ph{padding-left:0}
 .sheet:focus{outline:none}
@@ -194,3 +197,18 @@ tr.lift>th,tr.lift>td{background:var(--raised)}
 
 .btn:focus-visible,.lnk:focus-visible,.ic:focus-visible,.chip:focus-visible,.sw:focus-visible,.swatch-btn:focus-visible,.tick:focus-visible,.lr:focus-visible,.gname a:focus-visible,.mi:focus-visible,.tabs a:focus-visible,.grid:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
 .grid:focus-visible,.gname a:focus-visible,.tick:focus-visible,.lr:focus-visible{outline-offset:-2px}
+
+/* Taps. A mark that changes animates in Face (ui.tsx). A circle or button shrinks a little while
+   the finger is on it; habit names don't, since they're the drag handle. The ring slides to its
+   new strength. Everything stays under a quarter second. */
+.fc{display:flex;align-items:center;justify-content:center;transition:transform .1s ease}
+.tick:active .fc,.lr:not(:disabled):active .lm .fc{transform:scale(.8)}
+/* They shrink when pressed, so the browser's own tap box (a blue square on Android) isn't needed. */
+.btn,.lnk,.ic,.chip,.sw,.tabs a{transition:transform .1s ease;-webkit-tap-highlight-color:transparent}
+.btn:not(:disabled):active,.lnk:not(:disabled):active{transform:scale(.97)}
+.ic:active,.chip:active,.sw:active{transform:scale(.9)}
+.tabs a:active{transform:scale(.94)}
+.sring .fill{transition:stroke-dasharray .25s ease}
+
+/* The phone asks for less motion (Android: Remove animations): nothing moves, nothing waits. */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
