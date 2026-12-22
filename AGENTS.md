@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Uno's design
+
+Before changing a screen, read `design/README.md`: the rules every page and popup follows. Colors, text sizes, and the main spaces and corners live in `design/tokens.json`, never in `src/`. After changing that file or `src/app/globals.css`, run `npm run design`, and update the component's preview and rules in `design/components/`. The same files are the "Uno" design system in Claude Design. `npm test` checks that they still match.

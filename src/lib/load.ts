@@ -1,15 +1,14 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { dayItems, habitDays, habits, importantDates, marks, routineSteps, stepChecks, weekGoals, type Mark } from "@/db/schema";
-import type { BoardItem, BoardRow } from "@/components/Board";
+import type { BoardItem, BoardRow } from "@/components/useBoard";
 import { CODE } from "./cells";
-import { addDays, daysFrom, mondayOf, nextOccurrence, today } from "./day";
-import { onDays, type DayPlan } from "./days";
-import { habitColor } from "./palette";
+import { addDays, daysFrom, mondayOf, today } from "./day";
+import { daysOn, onDays, type DayPlan } from "./days";
+import { colorIndex } from "./palette";
 import { replay } from "./streak";
 
-const SOON = 7; // days ahead that an important date shows on the Today page
-const MIN_DAYS = 10; // the grid always shows this many days, so the cards fill the screen
+const MIN_DAYS = 10; // the grid always shows this many days, so the rows fill the screen
 
 // Everything the Today page and the Habits page show, read in one go (the queries run side by side).
 export async function loadBoard(userId: string) {
@@ -17,6 +16,7 @@ export async function loadBoard(userId: string) {
   const week = mondayOf(day);
 
   const [list, allMarks, steps, checks, items, goals, dates, plans] = await Promise.all([
+    // In the owner's order, like Loop: a drag on the Habits page sets it, and a new habit goes last.
     db.select().from(habits).where(eq(habits.userId, userId)).orderBy(asc(habits.position), asc(habits.createdAt)),
     db.select({ habitId: marks.habitId, day: marks.day, status: marks.status }).from(marks).where(eq(marks.userId, userId)),
     db
@@ -35,7 +35,10 @@ export async function loadBoard(userId: string) {
       .from(weekGoals)
       .where(and(eq(weekGoals.userId, userId), eq(weekGoals.weekStart, week)))
       .orderBy(asc(weekGoals.createdAt)),
-    db.select().from(importantDates).where(eq(importantDates.userId, userId)),
+    db
+      .select({ id: importantDates.id, name: importantDates.name, day: importantDates.day, yearly: importantDates.yearly })
+      .from(importantDates)
+      .where(eq(importantDates.userId, userId)),
     db.select({ habitId: habitDays.habitId, fromDay: habitDays.fromDay, days: habitDays.days }).from(habitDays).where(eq(habitDays.userId, userId)),
   ]);
 
@@ -55,16 +58,14 @@ export async function loadBoard(userId: string) {
     stepsBy.get(s.habitId)!.push({ id: s.id, name: s.name });
   }
 
-  // The owner's order, like Loop: a drag on the Habits page sets it, and a new habit goes last.
-  const ordered = list;
-
   // Columns: today first, then every older day back to the oldest habit's first day.
   const first = list.reduce((min, h) => (h.startDay < min ? h.startDay : min), addDays(day, 1 - MIN_DAYS));
   const days = Array.from({ length: daysFrom(first, day) + 1 }, (_, i) => addDays(day, -i));
 
-  const rows: BoardRow[] = ordered.map((h) => {
+  const rows: BoardRow[] = list.map((h) => {
     const marksOf = byHabit.get(h.id) ?? new Map<string, Mark>();
-    const isOn = onDays(planBy.get(h.id) ?? []);
+    const plan = planBy.get(h.id) ?? [];
+    const isOn = onDays(plan);
     const r = replay(h.startDay, day, marksOf, isOn);
     // The same rules again as if today were ✓, so a tap knows at once whether it reaches a
     // streak milestone and earns a token (the celebration, lib/moments.ts).
@@ -75,7 +76,9 @@ export async function loadBoard(userId: string) {
       id: h.id,
       name: h.name,
       priority: h.priority,
-      color: habitColor(h.color, h.position),
+      color: colorIndex(h.color, h.position),
+      days: daysOn(plan, day),
+      nextDays: daysOn(plan, "9999-12-31"),
       score: r.scoreBefore,
       cells,
       steps: stepsBy.get(h.id) ?? [],
@@ -86,20 +89,13 @@ export async function loadBoard(userId: string) {
     };
   });
 
-  const soon = dates
-    .map((d) => ({ id: d.id, name: d.name, next: nextOccurrence(d.day, d.yearly, day) }))
-    .filter((d): d is { id: string; name: string; next: string } => d.next !== null && daysFrom(day, d.next) <= SOON)
-    .map((d) => ({ id: d.id, name: d.name, inDays: daysFrom(day, d.next) }))
-    .sort((a, b) => a.inDays - b.inDays);
-
   return {
     day,
-    week,
     days,
     rows,
     checked: checks.map((c) => c.stepId),
     items: items as BoardItem[],
     goals,
-    soon,
+    dates,
   };
 }

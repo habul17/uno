@@ -3,7 +3,6 @@
 import { and, count, eq, isNotNull, max, ne, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import {
   dayItems,
@@ -20,7 +19,7 @@ import {
 } from "@/db/schema";
 import { addDays, isDay, mondayOf, today } from "@/lib/day";
 import { dayBit, EVERY_DAY, isOnDay, onDays, validDays } from "@/lib/days";
-import { colorIndex, NEW_COLOR, PALETTE } from "@/lib/palette";
+import { colorIndex, isColor, NEW_COLOR } from "@/lib/palette";
 import { requireUser } from "@/lib/session";
 import { replay } from "@/lib/streak";
 import { blocker } from "@/lib/today";
@@ -77,7 +76,7 @@ function prioritiesOf(rows: { id: string; name: string; priority: number | null;
 }
 
 function color(value: unknown): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value >= PALETTE.length) throw new Error("Unknown color");
+  if (!isColor(value)) throw new Error("Unknown color");
   return value;
 }
 
@@ -148,7 +147,7 @@ function completeRoutine(habitId: string, userId: string, day: string) {
 
 // A new habit with everything its form showed, saved in one batch: all of it or nothing, so
 // "Tap Save again" can't leave half a habit behind.
-// days: the weekdays it's on (lib/days.ts). colorIndex: one of Loop's 20. priority: moves here from
+// days: the weekdays it's on (lib/days.ts). colorIndex: one of the 20 (lib/palette.ts). priority: moves here from
 // whichever habit had it, like setPriority. steps: their names, in order; with any, it's a routine.
 export async function addHabit(
   name: string,
@@ -252,7 +251,6 @@ export async function deleteHabit(habitId: string) {
   const habit = await ownHabit(user.id, habitId);
   await db.delete(habits).where(eq(habits.id, habit.id));
   refresh();
-  redirect("/habits");
 }
 
 // 1, 2 or 3 moves here from whichever row had it. null makes it an ordinary row again.
@@ -476,6 +474,17 @@ export async function addDate(name: string, day: string, yearly: boolean, dateId
   const clean = cleanName(name);
   if (!clean || !isDay(day)) return;
   await db.insert(importantDates).values({ id: fresh, userId: user.id, name: clean, day, yearly: yearly === true });
+  refresh();
+}
+
+export async function updateDate(dateId: string, name: string, day: string, yearly: boolean) {
+  const user = await requireUser();
+  const clean = cleanName(name);
+  if (!clean || !isDay(day)) throw new Error("A date needs a name and a day");
+  await db
+    .update(importantDates)
+    .set({ name: clean, day, yearly: yearly === true })
+    .where(and(eq(importantDates.id, id(dateId)), eq(importantDates.userId, user.id)));
   refresh();
 }
 

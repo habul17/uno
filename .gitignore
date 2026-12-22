@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# made by "npm run design" for Claude Design
+/design/components/bundle.css

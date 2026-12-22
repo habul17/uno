@@ -1,15 +1,12 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { describe } from "@/lib/cells";
 import { dayOfMonth, monthShort, weekday } from "@/lib/day";
 import { hue } from "@/lib/palette";
-import { HOLD_MS, Ring } from "./ui";
-
-// cells: one letter per column, today first (see lib/cells.ts). Today's letter is drawn
-// from the live state the parent passes in, so taps show at once.
-export type GridRow = { id: string; name: string; priority: number | null; color: string; cells: string };
+import { HabitTitle } from "./HabitTitle";
+import { HOLD_MS } from "./Row";
+import type { BoardRow } from "./useBoard";
 
 // A habit being dragged to a new place. Rows are all one height, so a place is a whole number of steps.
 type Drag = {
@@ -47,22 +44,26 @@ function settle(d: Drag, body: HTMLElement | null) {
 // the name stays put. The name takes what's left after as many whole days as fit (globals.css).
 // Like Loop, a day without a ✓ or a skip shows ✕, even before the habit existed (that's only
 // how it looks: streaks and the ring start on the habit's first day).
-// Like Loop, holding a name lifts the habit, and the finger drags it up or down. onMove gets the new order.
-export function Grid<R extends GridRow>({
+// Today's mark comes from the live state (face), so a tap shows at once. A tap on a name opens the
+// habit (onOpen). Like Loop, holding a name lifts it, and the finger drags it up or down: onMove
+// gets the new order.
+export function Grid({
   days,
   rows,
   face,
   label,
   strength,
   onTap,
+  onOpen,
   onMove,
 }: {
   days: string[];
-  rows: R[];
-  face: (row: R) => ReactNode;
-  label: (row: R) => string;
-  strength: (row: R) => number;
-  onTap: (row: R) => void;
+  rows: BoardRow[];
+  face: (row: BoardRow) => ReactNode;
+  label: (row: BoardRow) => string;
+  strength: (row: BoardRow) => number;
+  onTap: (row: BoardRow) => void;
+  onOpen: (row: BoardRow) => void;
   onMove: (ids: string[]) => void;
 }) {
   const body = useRef<HTMLTableSectionElement>(null);
@@ -188,7 +189,7 @@ export function Grid<R extends GridRow>({
   }
 
   return (
-    <div className="gwrap">
+    <div className="days">
       <div className="grid" role="region" aria-label="Your habits, today first. Scroll right for older days." tabIndex={0}>
         <table>
           <thead>
@@ -197,7 +198,7 @@ export function Grid<R extends GridRow>({
                 <span className="sr">Habit</span>
               </th>
               {days.map((d, i) => (
-                <th key={d} scope="col" className="gday">
+                <th key={d} scope="col" className="gday t-tiny">
                   {/* The 1st of a month shows the month, so scrolling back you know where you are. */}
                   <span>{(i > 0 && dayOfMonth(d) === 1 ? monthShort(d) : weekday(d)).toUpperCase()}</span>
                   <span>{dayOfMonth(d)}</span>
@@ -207,29 +208,21 @@ export function Grid<R extends GridRow>({
           </thead>
           <tbody ref={body}>
             {rows.map((r) => (
-              <tr key={r.id} data-id={r.id} style={hue(r.color)}>
+              <tr key={r.id} data-id={r.id} className="habit" style={hue(r.color)}>
                 <th scope="row" className="gname">
-                  <Link
-                    href={`/row/${r.id}`}
-                    draggable={false}
+                  <button
+                    type="button"
+                    className="t-body"
+                    onClick={() => onOpen(r)}
                     onPointerDown={(e) => pressStart(e, r.id)}
                     onPointerMove={pressMove}
                     onPointerUp={endPress}
                     onPointerCancel={endPress}
                     onPointerLeave={endPress}
                     onContextMenu={(e) => e.preventDefault()}
-                    onDragStart={(e) => e.preventDefault()}
                   >
-                    <Ring score={strength(r)} />
-                    {r.priority !== null && <span className="sr">Priority {r.priority}:</span>}
-                    <Name name={r.name} />
-                    {/* After the name, in a circle, so "Wake up at 4" with priority 2 doesn't read "Wake up at 4 2". */}
-                    {r.priority !== null && (
-                      <span className="pb" aria-hidden="true">
-                        {r.priority}
-                      </span>
-                    )}
-                  </Link>
+                    <HabitTitle row={r} score={strength(r)} />
+                  </button>
                 </th>
                 <td className="gcell">
                   <button type="button" className="tick" aria-label={label(r)} onClick={() => onTap(r)}>
@@ -238,7 +231,7 @@ export function Grid<R extends GridRow>({
                 </td>
                 {Array.from(r.cells.slice(1), (c, i) => (
                   <td key={days[i + 1]} className="gcell" title={describe(c)}>
-                    <i className={`mk m-${c === " " ? "x" : c}`} role="img" aria-label={describe(c)} />
+                    <i className={`mark m-${c === " " ? "x" : c}`} role="img" aria-label={describe(c)} />
                   </td>
                 ))}
               </tr>
@@ -248,11 +241,4 @@ export function Grid<R extends GridRow>({
       </div>
     </div>
   );
-}
-
-// Up to 2 lines of the name, so "Morning routine" isn't cut to "Morning r…". It dims the moment
-// it's tapped, until the habit's page shows: on a slow connection the tap still answers at once.
-function Name({ name }: { name: string }) {
-  const { pending } = useLinkStatus();
-  return <span className={pending ? "clamp going" : "clamp"}>{name}</span>;
 }

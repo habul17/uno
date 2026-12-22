@@ -13,6 +13,9 @@ export const CODE: Record<Cell, string> = {
   off: "r",
 };
 
+// The way back: a letter's cell.
+export const CELL = Object.fromEntries(Object.entries(CODE).map(([cell, code]) => [code, cell])) as Record<string, Cell>;
+
 export function describe(code: string): string {
   switch (code) {
     case "d": return "done";

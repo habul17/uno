@@ -1,6 +1,6 @@
 // Which celebration a ✓ earns, worked out from today's letters before and after the tap
 // (lib/cells.ts: "d" ✓, "s" sick, "t" travel, "m" my mistake, "f" ✗, "o" open, "r" day off).
-// Pure, so the rules are tested on their own (moments.test.ts); Board.tsx shows the result.
+// Pure, so the rules are tested on their own (moments.test.ts); useBoard.tsx shows the result.
 
 export type Moment =
   | { kind: "streak"; id: string; days: number; token: boolean }

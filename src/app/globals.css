@@ -1,222 +1,221 @@
-/* Loop Habit Tracker's look on one flat black (#161616), like the owner's notes app.
-   Sizes follow Loop's text sizes (20, 16, 14, 12, 10). The owner's phone shows Loop's text at
-   0.91 of those (its font setting), so --fs scales them all: one number to change if it's off.
-   Rows and parts of a page are set apart by space, never by lines.
-   --hc is a habit's own color (lib/palette.ts), set on its row. */
-:root{
-  color-scheme:dark;
-  --bg:#161616;--raised:#1F1F1F;--tx:#F5F5F5;--mu:#9E9E9E;--lo:#525252;--ln:#424242;--hov:rgba(255,255,255,.06);
-  --fs:.91;
-  --t20:calc(20px * var(--fs));--t16:calc(16px * var(--fs));--t14:calc(14px * var(--fs));--t12:calc(12px * var(--fs));--t10:calc(10px * var(--fs));
-  --gap:6px; /* between rows */
-  --part:28px; /* between parts of a page */
-}
+@import "./tokens.css";
+
+/* Uno's design system. All of it comes from the Habits page: one flat surface, one left edge, one
+   48px row, and space instead of lines. The colors, text sizes, spaces and corners are tokens
+   (design/tokens.json); no color is written here. Text sizes are the t-… classes in the markup.
+   --hc is a habit's own color, set on its row (lib/palette.ts). */
+
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-/* A page slides in 24px from the side (Motion.tsx): no sideways scroll while it does. */
-body{overflow-x:clip}
-body{font:var(--t14)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--tx);background:var(--bg);scrollbar-color:var(--ln) var(--bg);-webkit-font-smoothing:antialiased}
-h1{margin:0;font-size:var(--t20);line-height:1.2;font-weight:500}
-/* One heading style for every part of every page. */
-h2{margin:0;font-size:var(--t16);line-height:1.3;font-weight:500;color:var(--mu)}
-p{margin:0}
+h1,h2,p,ul,ol{margin:0;padding:0;list-style:none}
+html{scrollbar-gutter:stable} /* on a computer, locking the page behind a popup must not shift it */
+/* clip: a page slides in 24px from the side (Motion.tsx), with no sideways scroll while it does. */
+body{overflow-x:clip;font-family:var(--font-sans);color:var(--ink);background:var(--page);scrollbar-color:var(--faint) var(--page);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
-button,input,select,textarea{font:inherit;color:inherit}
+button,input{margin:0;font:inherit;color:inherit}
 button{cursor:pointer}
-::selection{background:rgba(255,255,255,.25)}
+::selection{background:var(--faint)}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mu{color:var(--mu)}
-.col{display:flex;flex-direction:column}
-.shell{max-width:560px;margin:0 auto;padding-bottom:calc(80px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
-/* A page's content: parts set apart by space. */
-.body{display:flex;flex-direction:column;gap:var(--part);padding:16px 16px 0}
-.login{padding-top:120px;gap:20px}
-.login h1{font-size:calc(32px * var(--fs));font-weight:600}
+.muted{color:var(--muted)}
 
-/* The top bar, like Loop's toolbar: 56px, the title on the left, icons on the right. It stays at
-   the top while the page scrolls, and its color reaches both sides of a wide screen. */
-.bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:4px;min-height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 4px 0 16px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
-.bar.nav{padding-left:4px}
+/* ---- A page: the bar, its parts, the tabs ---- */
+
+.shell{max-width:560px;margin:0 auto;padding-bottom:calc(var(--bar) + var(--part) + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+/* It stays at the top while the page scrolls, and its color reaches both sides of a wide screen. */
+.bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;min-height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 3px 0 var(--edge);background:var(--page);box-shadow:0 0 0 100vmax var(--page);clip-path:inset(0 -100vmax)}
 .bar h1{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.bar.nav h1{margin-left:16px}
-.bar .lnk{padding:0 12px;color:var(--tx);font-size:var(--t16);font-weight:500}
-.ic{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tx)}
-@media (hover:hover){.ic:hover{background:var(--hov)}}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);background:var(--page)}
+.tabs a{flex:1;max-width:200px;display:flex;align-items:center;justify-content:center;min-height:var(--bar);color:var(--muted);font-weight:500}
+.tabs a[aria-current=page]{color:var(--ink);font-weight:700}
+.parts{display:flex;flex-direction:column;gap:var(--part)}
+.part{display:flex;flex-direction:column}
+/* A part's heading is a row too, with its + where the marks are. */
+.head{display:flex;align-items:center;justify-content:space-between;min-height:var(--row);padding:0 3px 0 var(--edge);color:var(--muted)}
+/* A page that's only a few words (signing in, not found, something went wrong). */
+.words{display:flex;flex-direction:column;align-items:flex-start;gap:var(--part);padding:var(--edge)}
+.login{padding-top:max(20vh,96px)}
+.login form{display:flex;flex-direction:column;align-items:flex-start;gap:var(--lead);width:100%}
 
-/* Two pages, one tap apart. Panels and the scrim sit above this bar. */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}
-.tabs a{flex:1;max-width:200px;display:flex;align-items:center;justify-content:center;min-height:56px;color:var(--mu);font-size:var(--t14);font-weight:500}
-.tabs a[aria-current=page]{color:var(--tx);font-weight:700}
+/* ---- The row: a ring (a habit) or a dot (anything else), the name, and what's on the right ---- */
 
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:4px;border:0;background:var(--ln);color:var(--tx);font-size:var(--t16);font-weight:500}
-@media (hover:hover){.btn:hover{background:#4C4C4C}}
-.btn.pri{background:var(--tx);color:var(--bg)}@media (hover:hover){.btn.pri:hover{background:#fff}}
-.btn:disabled{opacity:.4;cursor:default}
-.lnk{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent;color:var(--mu);font-size:var(--t14)}
-@media (hover:hover){.lnk:hover{color:var(--tx)}}
-.lnk:disabled{opacity:.4;cursor:default}
-.inline{display:flex;gap:10px}
-.inline input{flex:1}
-input,textarea,select{min-height:44px;width:100%;border:1px solid var(--ln);border-radius:4px;padding:0 12px;background:var(--raised);color:var(--tx);font-size:var(--t16)}
-input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:0;accent-color:#F5F5F5}
-input::placeholder,textarea::placeholder{color:#757575}
-.check{display:flex;align-items:center;gap:10px;min-height:44px;flex:none;color:var(--tx);font-size:var(--t16)}
-.chips{display:flex;gap:6px}
-.chip{flex:1;max-width:44px;aspect-ratio:1;padding:0;border:1px solid var(--ln);border-radius:50%;background:transparent;color:var(--mu);font-size:var(--t14);font-weight:700}
-.chip[aria-pressed=true]{border-color:transparent;background:var(--hc,var(--tx));color:var(--bg)}
-.sw{display:block;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%}
-.swatch-btn{display:flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent}
-.swatches{display:grid;grid-template-columns:repeat(5,44px);gap:12px}
-.sw.big{width:44px;height:44px}
-.sw.big[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--tx)}
-.lock{color:#757575}
-.warn{color:var(--tx)}
-/* A message that stays right under the top bar while the page scrolls. */
-.under-bar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:3;padding:8px 16px;background:var(--bg)}
+.rows{display:flex;flex-direction:column;gap:var(--gap)}
+.row{display:flex;align-items:center;width:100%;min-height:var(--row);padding:0 3px 0 var(--edge);border:0;background:transparent;color:var(--ink);text-align:left}
+.row:disabled,.row.saving{opacity:.5;cursor:default}
+.lead{display:flex;align-items:center;justify-content:center;flex:none;width:15px;margin-right:var(--lead)}
+.lead.dot::before{content:"";width:6px;height:6px;border-radius:var(--radius-full);background:var(--muted)}
+.name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.row .name{flex:1;min-width:0;margin:4px 0}
+.habit .name,.phead .name{color:var(--hc)}
+.value{flex:none;padding:0 13px 0 var(--lead);color:var(--muted)}
+.end{display:flex;align-items:center;justify-content:center;flex:none;width:var(--row);height:var(--row)}
+.ring{display:block;flex:none}
+/* A priority's number, after the name, in a small circle. */
+.number{flex:none;display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:var(--lead);border:1.5px solid;border-radius:var(--radius-full);color:var(--muted)}
 
-/* Habits, like Loop's list: one 48px row per habit, with space between rows. The name stays put
-   on the left. The days take as many whole 48px columns as fit, and the name gets the rest (at
-   least 160px, like Loop's), so no day is ever cut in half at the edge. */
-.gwrap{container-type:inline-size;margin:0 3px}
-.grid{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--ln) transparent;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:160px;scroll-padding-left:calc(100cqw - round(down, 100cqw - 160px, 48px))}
+/* Marks: ✓ and a skip's − in the habit's color, ✕ (not done) in a quiet grey. Each is a shape cut
+   out of a block of color. */
+.mark{display:block;flex:none;width:15px;height:15px;margin:auto;background:var(--hc,var(--ink));-webkit-mask:var(--m) center/15px 15px no-repeat;mask:var(--m) center/15px 15px no-repeat}
+.m-d{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.8 8.6l3.3 3.3 7.1-7.4' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.m-s,.m-t,.m-m{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8h9' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")}
+.m-f,.m-x{background:var(--faint);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")}
+.m-r{background:var(--faint);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='2' fill='black'/%3E%3C/svg%3E")}
+.face{display:flex;align-items:center;justify-content:center;transition:transform .1s ease}
+.face .t-count{color:var(--muted)}
+.lock{display:block;color:var(--lock)}
+
+/* ---- The Habits page: a row per habit, a column per day ---- */
+
+/* The name stays put on the left. The days take as many whole 48px columns as fit, and the name
+   gets the rest (at least 160px), so no day is ever cut in half at the edge. */
+.days{container-type:inline-size;margin:0 3px}
+.grid{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--faint) transparent;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:160px;scroll-padding-left:calc(100cqw - round(down, 100cqw - 160px, 48px))}
 @media (pointer:coarse){.grid{scrollbar-width:none}.grid::-webkit-scrollbar{display:none}}
 .grid table{border-collapse:separate;border-spacing:0 var(--gap);margin-top:calc(0px - var(--gap))}
-.gname{position:sticky;left:0;z-index:1;padding:0;background:var(--bg);text-align:left;font-weight:400}
-.gname a{display:flex;align-items:center;width:160px;width:calc(100cqw - round(down, 100cqw - 160px, 48px));height:48px;padding-right:8px;color:var(--hc)}
-@media (hover:hover){.gname a:hover{background:var(--hov)}}
-.sring{flex:none;margin:0 8px}
-.pn{flex:none;margin-right:6px;color:var(--mu);font-size:var(--t12);font-weight:700}
-.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:var(--t14);line-height:1.25}
-.gday{scroll-snap-align:start;min-width:48px;width:48px;height:48px;padding:0;font-size:var(--t10);font-weight:700;line-height:1.5;color:var(--mu);text-align:center}
+.gname{position:sticky;left:0;z-index:1;padding:0;background:var(--page);text-align:left;font-weight:400}
+.gname button{display:flex;align-items:center;width:160px;width:calc(100cqw - round(down, 100cqw - 160px, 48px));height:var(--row);padding:0 3px 0 calc(var(--edge) - 3px);border:0;background:transparent;color:var(--hc);text-align:left}
+.gday{scroll-snap-align:start;min-width:48px;width:48px;height:var(--row);padding:0;color:var(--muted);text-align:center}
 .gday span{display:block}
-.gcell{min-width:48px;width:48px;height:48px;padding:0;text-align:center}
-.tick{display:flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:0;background:transparent;color:inherit}
-@media (hover:hover){.tick:hover{background:var(--hov)}}
-/* A tap shows at once: on a phone, :hover doesn't. */
-.ic:active,.lr:active,.tick:active,.gname a:active,.mi:active{background:var(--hov)}
-.going{opacity:.5}
-.tick,.lr{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-/* A habit's name: holding it lifts the habit to drag, so no link menu, no text selection, no link drag. */
-.gname a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
-/* A priority's number, after the name, in a small circle. */
-.pb{flex:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:18px;height:18px;margin-left:8px;border:1.5px solid;border-radius:50%;color:var(--mu);font-size:var(--t12);font-weight:700;line-height:1}
+.gcell{min-width:48px;width:48px;height:var(--row);padding:0;text-align:center}
+.tick{display:flex;align-items:center;justify-content:center;width:48px;height:var(--row);padding:0;border:0;background:transparent}
 /* Dragging: the lifted habit follows the finger, the others slide out of its way. */
 .dragging tr{transition:transform .15s ease}
 .dragging tr.lift{position:relative;z-index:3;transition:none}
-tr.lift>th,tr.lift>td{background:var(--raised)}
+tr.lift>th,tr.lift>td{background:var(--popup)}
 
-/* Marks, drawn like Loop's: ✓ and a skip's − in the habit's color, ✕ (not done) in dark grey.
-   Each is a shape cut out of a block of color, sized like Loop's 14sp marks. */
-.mk{display:block;flex:none;width:15px;height:15px;margin:auto;background:var(--hc,var(--tx));-webkit-mask:var(--m) center/15px 15px no-repeat;mask:var(--m) center/15px 15px no-repeat}
-.m-d{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.8 8.6l3.3 3.3 7.1-7.4' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-.m-s,.m-t,.m-m{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8h9' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")}
-.m-f,.m-x{background:var(--lo);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")}
-.m-r{background:var(--lo);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='2' fill='black'/%3E%3C/svg%3E")}
-.prog{font-size:var(--t12);font-weight:700;color:var(--mu)}
+/* ---- The popup: a small page over the blurred one ---- */
 
-/* A part of a page: its heading, then its rows. Today's rows look like the habit rows on Habits:
-   the ring and the name in the habit's color, and the mark on the right. */
-.part{display:flex;flex-direction:column}
-.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding-left:16px}
-.ph .ic{margin-right:3px}
-.ph .lnk{padding:0 15px;color:var(--tx);font-size:var(--t16)}
-.rows{list-style:none;margin:0;padding:0 3px;display:flex;flex-direction:column;gap:var(--gap)}
-.lr{display:flex;align-items:center;width:100%;min-height:48px;padding:0;border:0;background:transparent;color:var(--tx);text-align:left}
-@media (hover:hover){.lr:hover{background:var(--hov)}}
-.lr:disabled{opacity:.5;cursor:default}
-.lr .clamp{flex:1;min-width:0;padding:4px 0}
-.hab .clamp{color:var(--hc)}
-/* A row that isn't a habit (a task, a date) has a dot where a habit has its ring, so rows look even
-   and names line up. */
-.slot{display:flex;justify-content:center;flex:none;width:31px}
-.slot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mu)}
-/* On Today, rings start where the headings do. */
-.part .lr{padding-left:5px}
-.lm{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px}
-.val{flex:none;padding:0 13px 0 8px;color:var(--mu);font-size:var(--t14)}
-.addrow{padding:4px 16px 0}
-/* Today and Dates: parts of edge-to-edge rows, like Habits. */
-.parts{display:flex;flex-direction:column;gap:var(--part);padding-top:4px}
-/* Inside a form page or a panel, rows sit at the text's edge. */
-.body .addrow,.sheet .addrow{padding:0}
-.stepbox{scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom))} /* scrolled into view, it clears the tabs */
-.body .rows,.sheet .rows{padding:0}
-.body .slot,.sheet .slot{display:none}
-.body .val{padding-right:0}
-/* A list with no habits in it (Dates): names start at the page's edge, like the text on other pages. */
-.rows.plain{padding-top:8px}
-.plain .slot{display:none}
-.plain .lr{padding-left:13px}
+/* One layer for all of them, so it stays put while one popup gives way to the next. It keeps the page
+   covered for 0.3 seconds after a popup closes, so a double tap on Done ticks nothing under it. */
+.scrim{position:fixed;inset:0;z-index:10;background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s .3s}
+.scrim.on{opacity:1;visibility:visible;transition:opacity .2s ease}
+html:has(.scrim.on){overflow:hidden;overscroll-behavior:none}
+/* In the middle of what you can see: below the phone's own bar, above its keyboard while you type (--kb). */
+.popup{--above:env(safe-area-inset-top,0px);--under:max(var(--kb,0px),env(safe-area-inset-bottom,0px));position:fixed;inset:var(--above) 0 var(--under);z-index:11;display:flex;flex-direction:column;width:min(calc(100% - 32px),420px);height:fit-content;max-height:calc(100% - var(--above) - var(--under) - 32px);margin:auto;overflow:hidden;border-radius:var(--radius-popup);background:var(--popup);color:var(--ink);box-shadow:var(--shadow-popup)}
+.popup:focus{outline:none}
+.holding .popup{pointer-events:none} /* opened by a hold, and the finger is still down (Row.tsx) */
+.phead{display:flex;align-items:center;flex:none;min-height:var(--bar);padding:0 var(--edge)}
+.phead h2{display:flex;align-items:center;flex:1;min-width:0;margin:16px 0} /* the same space above a name that takes two lines */
+.phead .aside{flex:none;margin-left:var(--lead);color:var(--muted)}
+.phead .aside:has(.icon){margin-right:-13px;color:var(--ink)}
+.pbody{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* The way out is always the last thing on the right. Anything extra is quiet, on the left. */
+.pfoot{display:flex;align-items:center;justify-content:flex-end;flex:none;padding:12px 4px}
+.pfoot .side{margin-right:auto}
+.pfoot .main{margin:4px 12px 4px 4px}
 
-/* ⋮ on Today: a small menu at the top right, above everything else. */
-.menu{inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--tx)}
-.menu-box{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(8px,calc((100vw - 560px) / 2 + 8px));min-width:180px;padding:8px 0;border-radius:4px;background:var(--raised);box-shadow:0 4px 16px rgba(0,0,0,.6)}
-/* The ⋮ menu grows in from its corner, like the popups (the reduced-motion rule below stops it). */
-.menu:popover-open .menu-box{transform-origin:top right;animation:menu-in .15s cubic-bezier(.2,.8,.3,1)}
-@keyframes menu-in{from{opacity:0;transform:scale(.96)}}
-.mi{display:flex;align-items:center;width:100%;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:var(--t16);text-align:left}
-@media (hover:hover){.mi:hover{background:var(--hov)}}
+/* ---- Things you tap ---- */
 
-/* A popup: a little lighter than the page, which is dimmed and blurred behind it. */
-.scrim{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-/* A popup sits in the middle of what you can see: above a phone's keyboard while you type (--kb). */
-.sheet{position:fixed;inset:0 0 var(--kb,0px) 0;z-index:11;width:min(calc(100% - 32px),420px);height:fit-content;max-height:calc(100% - var(--kb,0px) - 32px);margin:auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:20px 16px 12px;background:var(--raised);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
-.sheet h2{color:var(--tx)}
-.sheet .ph{padding-left:0}
-.sheet:focus{outline:none}
-.btn.wide{width:100%;justify-content:space-between;gap:12px;min-height:52px;text-align:left}
-.btn.wide .mu{font-size:var(--t14);font-weight:400}
-.btn.pri.wide{justify-content:center}
-.sheet .lnk{align-self:center}
-.sheet .links{display:flex;justify-content:center;gap:40px}
-.toastbox{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:12;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
-.toast{padding:12px 16px;border-radius:4px;background:#303030;color:var(--tx);font-size:var(--t14);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.icon{display:flex;align-items:center;justify-content:center;flex:none;width:var(--row);height:var(--row);padding:0;border:0;border-radius:var(--radius-full);background:transparent}
+.icon.quiet{color:var(--lock)}
+/* A button is its word. Only the one thing to do next is filled. */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--row);padding:0 12px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink);white-space:nowrap}
+.btn.quiet{color:var(--muted)}
+.btn.danger{color:var(--danger)}
+.btn.main{position:relative;min-height:40px;padding:0 20px;background:var(--ink);color:var(--page)}
+.btn.main::after{content:"";position:absolute;inset:-4px 0} /* the finger gets 48px */
+.btn:disabled{opacity:.4;cursor:default}
 
-/* A habit's page, like Loop's: Overview, Calendar, Best streaks, with titles in the habit's color. */
-.hp h2{color:var(--hc,var(--mu))}
-.hp section{display:flex;flex-direction:column;gap:14px}
-.ov{display:flex;align-items:center;gap:16px}
-.ov .sring{margin:0}
-.ov b,.nums b{display:block;color:var(--hc,var(--tx));font-weight:500;line-height:1.2}
-.ov b{font-size:var(--t20)}
-.ov span,.nums span{display:block;color:var(--mu);font-size:var(--t12)}
-.ov .mu{margin-left:auto;font-size:var(--t14);text-align:right}
-.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.nums b{font-size:var(--t16)}
-.hist{display:flex;gap:4px}
-.hist-scroll{flex:1;min-width:0;display:flex;flex-direction:row-reverse;gap:3px;overflow-x:auto;scrollbar-width:none}
-.hist-scroll::-webkit-scrollbar{display:none}
-.wk,.wd{display:flex;flex-direction:column;gap:3px;flex:none}
-.mo{display:block;height:14px;font-size:var(--t10);line-height:14px;color:var(--mu);white-space:nowrap}
-.sq{display:block;width:17px;height:17px;border-radius:2px;background:#262626}
+/* ---- Forms: the label on the left, the field on the right, like a name and its marks ---- */
+
+.form{display:flex;flex-direction:column;gap:var(--gap);padding:0 var(--edge)}
+.field{display:grid;grid-template-columns:var(--label) minmax(0,1fr);align-items:start}
+.label{color:var(--muted);line-height:var(--row)}
+.box{display:block;width:100%;height:var(--row);padding:0 12px;border:1px solid var(--field);border-radius:var(--radius-control);background:transparent;color:var(--ink)}
+input::placeholder{color:var(--muted);opacity:1}
+input[list]::-webkit-calendar-picker-indicator{display:none!important} /* names are offered while typing; the browser's arrow only adds clutter */
+/* A box with its Add inside, for one name after another. */
+.addbox{display:flex;align-items:center;border:1px solid var(--field);border-radius:var(--radius-control)}
+.addbox input{flex:1;min-width:0;height:46px;padding:0 0 0 12px;border:0;outline:0;background:transparent;color:var(--ink)}
+.addbox .btn{min-height:46px}
+.addbox:focus-within{outline:2px solid var(--ink);outline-offset:-1px}
+.addrow{padding:var(--gap) var(--edge) 0}
+/* Every pick is the same: round, and filled when it's on. */
+.chips{display:flex;align-items:center;gap:var(--gap);min-height:var(--row)}
+.chips.seven,.swatches{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;justify-items:start}
+.chip{position:relative;display:flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 12px;border:1px solid var(--field);border-radius:var(--radius-full);background:transparent;color:var(--muted);cursor:pointer}
+.chip::after{content:"";position:absolute;inset:-7px -3px} /* the finger gets the whole row's height */
+.seven .chip{width:min(36px,100% - 4px);min-width:0;height:auto;aspect-ratio:1;padding:0}
+.chip[aria-pressed=true],.chip:has(:checked){border-color:transparent;background:var(--hc,var(--ink));color:var(--page);font-weight:700}
+.swatches{padding-bottom:var(--lead)}
+.swatch{display:flex;align-items:center;justify-content:center;width:min(36px,100%);height:42px;padding:0;border:0;border-radius:var(--radius-control);background:transparent}
+.swatch::before{content:"";width:min(28px,100% - 6px);aspect-ratio:1;border-radius:var(--radius-full);background:var(--hc)}
+.swatch[aria-checked=true]::before{box-shadow:0 0 0 3px var(--popup),0 0 0 5px var(--ink)}
+.swatch.now{width:36px;height:var(--row)}
+.swatch.now::before{width:36px}
+/* The one circle and all 20 take each other's place: the popup grows and shrinks, it doesn't jump. */
+.swatches{height:134px}
+.grow{animation:grow .2s cubic-bezier(.2,.8,.3,1)}
+.shrink{animation:shrink .2s cubic-bezier(.2,.8,.3,1)}
+@keyframes grow{from{height:48px;opacity:0}}
+@keyframes shrink{from{height:134px}}
+/* A list inside a form starts at the field's edge; its bins line up with the marks on a page. */
+.form .rows{margin-right:-13px}
+.form .rows .row{padding:0}
+/* A way to another popup: the label, what's there now, and an arrow. */
+.go{width:100%;padding:0;border:0;background:transparent;color:var(--ink);text-align:left}
+.go .there{display:flex;align-items:center;justify-content:space-between;height:var(--row)}
+.go .end{margin-right:-13px;color:var(--lock)}
+
+/* ---- A habit's popup: four numbers, the calendar, the best streaks ---- */
+
+.story{display:flex;flex-direction:column;gap:20px;padding:4px var(--edge) var(--lead)}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--lead)}
+.nums b{display:block;color:var(--hc)}
+.nums span{display:block;color:var(--muted)}
+/* 17 whole weeks fill the width on every phone; older ones scroll in from the left. */
+.cal{container-type:inline-size;display:flex;gap:4px}
+.cal>*{--sq:17px;--sq:calc((100cqw - 64px) / 17)}
+.cal-scroll{flex:1;min-width:0;display:flex;flex-direction:row-reverse;gap:3px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
+.cal-scroll::-webkit-scrollbar{display:none}
+.week,.weekdays{display:flex;flex-direction:column;gap:3px;flex:none}
+/* A month's name can be wider than its week: it hangs over the next one instead of pushing it away.
+   This week has nothing on its right, so there it hangs over the week before. */
+.month{display:flex;width:0;height:14px;color:var(--muted);white-space:nowrap}
+.week:first-child .month{width:100%;justify-content:flex-end}
+.week{scroll-snap-align:end}
+.sq{display:block;width:var(--sq);height:var(--sq);border-radius:3px;background:var(--empty)}
 .sq.d{background:var(--hc)}
-.sq.s{background:var(--hc);opacity:.35}
-.sq.x{background:var(--lo)}
-.sq.o{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mu)}
+.sq.s{background:linear-gradient(var(--hc),var(--hc)) center/60% 3px no-repeat var(--empty)} /* a −, as everywhere */
+.sq.x{background:var(--faint)}
+.sq.o{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
 .sq.f{background:transparent}
-.wd span{width:12px;height:17px;font-size:var(--t10);line-height:17px;color:var(--mu);text-align:center}
-.wd .mo{height:14px}
-.runs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.runs li{display:flex;align-items:center;gap:8px}
-.runs .mu{flex:none;width:48px;font-size:var(--t12)}
-.runs .mu:last-child{text-align:right}
+.weekdays span:not(.month){width:12px;height:var(--sq);line-height:var(--sq);color:var(--muted);text-align:center}
+.runs{display:flex;flex-direction:column;gap:var(--gap)}
+.runs li{display:flex;align-items:center;gap:var(--lead)}
+.runs .muted{flex:none;width:44px}
+.runs .muted:last-child{text-align:right}
 .track{flex:1;min-width:0}
-.fill{display:block;height:20px;border-radius:2px;background:var(--hc);color:var(--bg);font-size:var(--t12);font-weight:700;line-height:20px;text-align:center}
+.fill{display:flex;align-items:center;justify-content:center;height:20px;border-radius:3px;background:var(--hc);color:var(--popup)}
 
-.btn:focus-visible,.lnk:focus-visible,.ic:focus-visible,.chip:focus-visible,.sw:focus-visible,.swatch-btn:focus-visible,.tick:focus-visible,.lr:focus-visible,.gname a:focus-visible,.mi:focus-visible,.tabs a:focus-visible,.grid:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
-.grid:focus-visible,.gname a:focus-visible,.tick:focus-visible,.lr:focus-visible{outline-offset:-2px}
+/* ---- The message at the top ---- */
 
-/* Taps. A mark that changes animates in Face (ui.tsx). A circle or button shrinks a little while
-   the finger is on it; habit names don't, since they're the drag handle. The ring slides to its
-   new strength. Everything stays under a quarter second. */
-.fc{display:flex;align-items:center;justify-content:center;transition:transform .1s ease}
-.tick:active .fc,.lr:not(:disabled):active .lm .fc{transform:scale(.8)}
-/* They shrink when pressed, so the browser's own tap box (a blue square on Android) isn't needed. */
-.btn,.lnk,.ic,.chip,.sw,.tabs a{transition:transform .1s ease;-webkit-tap-highlight-color:transparent}
-.btn:not(:disabled):active,.lnk:not(:disabled):active{transform:scale(.97)}
-.ic:active,.chip:active,.sw:active{transform:scale(.9)}
+.toastbox{position:fixed;left:0;right:0;top:calc(var(--bar) + var(--lead) + env(safe-area-inset-top));z-index:12;display:flex;justify-content:center;pointer-events:none;padding:0 var(--edge)}
+.toast{padding:12px 16px;border-radius:var(--radius-control);background:var(--toast);color:var(--on-toast);box-shadow:var(--shadow-popup)}
+
+/* ---- Touch, keyboard and motion ---- */
+
+@media (hover:hover){.icon:hover,button.row:hover,.tick:hover,.gname button:hover{background:var(--press)}}
+/* A tap shows at once: on a phone, :hover doesn't. */
+.icon:active,button.row:active,.tick:active,.gname button:active{background:var(--press)}
+.tick,.row{touch-action:manipulation}
+/* Holding a row or a name means something here, so no text gets selected and no phone menu opens. */
+button,label,.tabs a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+
+:is(button,a,input,.grid):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+:is(.grid,.gname button,.tick,.row,.box,.go):focus-visible{outline-offset:-2px}
+.addbox input:focus-visible{outline:0}
+.chip:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+
+/* A mark that changes animates in Face (Marks.tsx). A circle or button shrinks a little while the
+   finger is on it; names don't, since they're the drag handle. The ring slides to its new strength.
+   Everything stays under a quarter second. */
+.tick:active .face,.row:not(:disabled):active .end .face{transform:scale(.8)}
+.btn,.icon,.swatch,.tabs a{transition:transform .1s ease}
+.chip{transition:transform .1s ease,background-color .15s ease,color .15s ease}
+.btn:not(:disabled):active{transform:scale(.97)}
+.icon:active,.chip:active,.swatch:active{transform:scale(.9)}
 .tabs a:active{transform:scale(.94)}
-.sring .fill{transition:stroke-dasharray .25s ease}
+.ring .shown{transition:stroke-dasharray .25s ease}
 
 /* The phone asks for less motion (Android: Remove animations): nothing moves, nothing waits. */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

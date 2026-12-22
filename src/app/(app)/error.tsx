@@ -10,14 +10,12 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   }, [error]);
   return (
     <>
-      <TopBar title="Something went wrong" back={{ href: "/", label: "Back to Today" }} />
-      <div className="body">
-        <p className="mu">Your saved days are safe. Try again in a moment.</p>
-        <div>
-          <button type="button" className="btn" onClick={() => retry()}>
-            Try again
-          </button>
-        </div>
+      <TopBar title="Something went wrong" />
+      <div className="words">
+        <p className="muted t-body">Your saved days are safe.</p>
+        <button type="button" className="btn main t-heading" onClick={() => retry()}>
+          Try again
+        </button>
       </div>
     </>
   );

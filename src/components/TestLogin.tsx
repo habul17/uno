@@ -12,8 +12,6 @@ export function TestLogin({ email }: { email: string }) {
 
   return (
     <form
-      className="col"
-      style={{ gap: 10 }}
       onSubmit={async (e) => {
         e.preventDefault();
         const password = String(new FormData(e.currentTarget).get("password") ?? "");
@@ -25,16 +23,14 @@ export function TestLogin({ email }: { email: string }) {
         else router.push("/");
       }}
     >
-      <h2>Test login</h2>
-      <input name="email" type="email" value={email} readOnly autoComplete="username" aria-label="Test email" />
-      <input name="password" type="password" required autoComplete="current-password" placeholder="Password from .env.local" aria-label="Test password" />
-      <div>
-        <button className="btn" type="submit" disabled={pending}>
-          Sign in to the test account
-        </button>
-      </div>
+      <h2 className="t-heading muted">Test login</h2>
+      <input className="box t-field" name="email" type="email" value={email} readOnly autoComplete="username" aria-label="Test email" />
+      <input className="box t-field" name="password" type="password" required autoComplete="current-password" placeholder="Password from .env.local" aria-label="Test password" />
+      <button className="btn t-heading" type="submit" disabled={pending} style={{ marginLeft: -12 }}>
+        Sign in to the test account
+      </button>
       {error && (
-        <p className="mu" role="alert">
+        <p className="muted t-body" role="alert">
           {error}
         </p>
       )}

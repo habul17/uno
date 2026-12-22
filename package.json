@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "seed:test": "tsx --env-file=.env.local scripts/seed-test.mts",
+    "design": "tsx scripts/design.mts",
     "test": "tsx --test src/lib/*.test.ts"
   },
   "dependencies": {

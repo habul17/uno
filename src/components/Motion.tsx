@@ -16,14 +16,8 @@ export function MotionRoot({ children }: { children: ReactNode }) {
   );
 }
 
-// How deep a page is: one you open from another slides in from the right, and going back
-// slides in from the left. Today and Habits sit side by side, like their tabs.
-function rank(path: string): number {
-  if (path === "/") return 0;
-  if (path === "/habits" || path === "/dates") return 1;
-  if (path === "/habits/new" || /^\/row\/[^/]+$/.test(path)) return 2;
-  return 3; // a habit's edit page
-}
+// Today and Habits sit side by side, like their tabs: each slides in from its own side.
+const rank = (path: string) => (path === "/" ? 0 : 1);
 
 // Each new page slides in when the address changes (a save's refresh doesn't change it). It's a
 // plain animation on the page itself, not a View Transition: those drop taps while they run,

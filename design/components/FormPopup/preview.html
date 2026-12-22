@@ -1,0 +1,19 @@
+<!-- @dsCard group="Popups" height=450 width=412 subtitle="New habit" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FormPopup</title>
+</head>
+<body>
+<div class="shell" style="padding-bottom:0"><header class="bar"><h1 class="t-title">Habits</h1><button type="button" class="icon" aria-label="Add a habit"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header></div>
+<div class="scrim on" aria-hidden="true"></div>
+<div class="popup" role="dialog" aria-label="Example" style="--hc:var(--habit-9)">
+<div class="phead"><h2 class="t-title">New habit</h2></div>
+<div class="pbody">
+<div class="form"><div class="field" role="group" aria-label="Name"><span class="label t-body" aria-hidden="true">Name</span><div><input class="box t-field" value="drink water" aria-label="Name"></div></div><div class="field" role="group" aria-label="Days"><span class="label t-body" aria-hidden="true">Days</span><div><div class="chips seven"><button type="button" class="chip t-body" aria-pressed="true" aria-label="Mon">M</button><button type="button" class="chip t-body" aria-pressed="true" aria-label="Tue">T</button><button type="button" class="chip t-body" aria-pressed="true" aria-label="Wed">W</button><button type="button" class="chip t-body" aria-pressed="true" aria-label="Thu">T</button><button type="button" class="chip t-body" aria-pressed="true" aria-label="Fri">F</button><button type="button" class="chip t-body" aria-pressed="true" aria-label="Sat">S</button><button type="button" class="chip t-body" aria-pressed="true" aria-label="Sun">S</button></div></div></div><div class="field" role="group" aria-label="Color"><span class="label t-body" aria-hidden="true">Color</span><div><button type="button" class="swatch now" aria-label="Color: cyan" style="--hc:var(--habit-9)"></button></div></div><div class="field" role="group" aria-label="Priority"><span class="label t-body" aria-hidden="true">Priority</span><div><div class="chips" role="radiogroup" aria-label="Priority"><label class="chip t-body"><input type="radio" class="sr" name="Priority" checked>None</label><label class="chip t-body"><input type="radio" class="sr" name="Priority">1</label><label class="chip t-body"><input type="radio" class="sr" name="Priority">2</label><label class="chip t-body"><input type="radio" class="sr" name="Priority">3</label></div></div></div><div class="field" role="group" aria-label="Steps"><span class="label t-body" aria-hidden="true">Steps</span><div><form class="addbox" onsubmit="return false"><input class="t-field" placeholder="Like make bed" aria-label="Add a step" value=""><button type="submit" class="btn quiet t-heading">Add</button></form></div></div></div>
+</div>
+<div class="pfoot"><button type="button" class="btn t-heading">Cancel</button><button type="button" class="btn main t-heading">Save</button></div>
+</div>
+</body>
+</html>

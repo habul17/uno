@@ -5,11 +5,9 @@ import { testLoginEmail } from "@/lib/auth";
 export default function Login() {
   return (
     <main className="shell">
-      <div className="body login">
-        <h1>Uno</h1>
-        <div>
-          <LoginButton />
-        </div>
+      <div className="words login">
+        <h1 className="t-title">Uno</h1>
+        <LoginButton />
         {testLoginEmail && <TestLogin email={testLoginEmail} />}
       </div>
     </main>
